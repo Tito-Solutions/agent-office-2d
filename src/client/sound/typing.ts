@@ -120,16 +120,13 @@ export class Typing {
     o.stop(now + len + 0.02);
     this.a.count('creak');
   }
-
 }
 
-/** Someone at a worker's desk fidgets every so often (not up on the roof). */
-export function fidgeting(a: AudioCore, typing: Typing): NowAndThen {
+/** Someone at a worker's desk fidgets every so often. */
+export function fidgeting(typing: Typing): NowAndThen {
   return new NowAndThen(
     () => rand(8, 20),
     () => rand(10, 30),
-    (now) => {
-      if (!a.outdoors) typing.fidget(now);
-    },
+    (now) => typing.fidget(now),
   );
 }

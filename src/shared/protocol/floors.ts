@@ -1,12 +1,6 @@
 // The building: its floors, going between them, and what each floor holds.
 
-import type { CabinetView } from '../cabinet.js';
-import type { Decoration } from '../decor.js';
-import type { DogState } from '../dog.js';
 import type { FloorPlan } from '../floorplan.js';
-import type { CarState } from '../garage.js';
-import type { BallState } from '../hoop.js';
-import type { JukeboxState } from '../jukebox.js';
 import type { WhiteboardView } from '../whiteboard.js';
 import type { AgentProvider } from './agents.js';
 import type { GhIssue, GhPull, GhState } from './github.js';
@@ -14,7 +8,7 @@ import type { MeetingState } from './meetings.js';
 import type { PeerInfo } from './presence.js';
 import type { QueueState } from './queue.js';
 import type { ServicesState } from './settings.js';
-import type { JailState, WorkerInfo } from './workers.js';
+import type { WorkerInfo } from './workers.js';
 
 export interface ProjectInfo {
   name: string;
@@ -103,34 +97,20 @@ export interface FloorView {
   issues: GhState<GhIssue>;
   pulls: GhState<GhPull>;
   queue: QueueState;
-  /** Pictures on this floor's walls. */
-  decor: Decoration[];
   /** The signs over this floor's desks, and how far its back office is built out. */
   plan: FloorPlan;
   services: ServicesState;
-  /** The floor's dog; null in a building with no floors yet. */
-  dog: DogState | null;
-  /** What the lounge jukebox is playing. */
-  jukebox: JukeboxState;
-  /** Who's at the arcade cabinet, what's on its screen, and the building's high scores. */
-  cabinet: CabinetView;
   /** What's drawn on this floor's whiteboard, and who's drawing. */
   whiteboard: WhiteboardView;
   /** The meeting room: who's meeting about what, and the meetings before. */
   meeting: MeetingState;
-  /** The basketball by the hoop: who has it, or how it was last thrown. */
-  ball: BallState;
-  /** The cars in the garage (see CARS in shared/garage.ts): where each one is, and who's in it. */
-  cars: CarState[];
-  /** Workers sent home and locked up in the dungeon, on a map that has one. */
-  jail: JailState;
 }
 
 export type FloorClientMsg =
   /**
    * Go to another floor; the server answers with `floor.enter`. By elevator you arrive in the car;
    * `at` is where you arrive instead: the same spot on the other floor (switching floors from the
-   * floor list), or the ladder or fire pole you came by.
+   * floor list).
    */
   | { t: 'floor.go'; floor: string; at?: { x: number; y: number; z: number; rotY: number } }
   /** The repositories that could become a floor; answered with `floor.repos`. */

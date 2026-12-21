@@ -33,9 +33,6 @@ agent-office [dir] [options]
       --budget-pause      ...and nobody can hire a new worker until the next day
       --max-workers <n>   Run at most n workers at once, across every floor (env AGENT_OFFICE_MAX_WORKERS)
       --webhook <url>     Post to this Slack / Discord webhook when a worker needs input or finishes
-      --city <name>       Put the office in a real city: its sun and live weather (open-meteo.com)
-      --weather <kind>    Pin the weather: clear, cloudy, rain, storm, snow or fog
-      --real-time-sky     Start the sky on the real clock, not a day an hour (env AGENT_OFFICE_SKY_CLOCK=real; ⚙️ Settings can switch it)
 
 agent-office setup [--projects <dir>] [--project <owner/repo>]... [--home <dir>]
 
@@ -62,3 +59,5 @@ agent-office tunnel [office@address | url] [--port <n>] [--office-port <n>] [--n
   the worker stops it. Given an SSH address it opens the tunnel to the office too.
   See docs/tunnel.md.
 ```
+
+The 3D office's `--city`, `--weather` and `--real-time-sky` (and `AGENT_OFFICE_CITY`, `AGENT_OFFICE_WEATHER`, `AGENT_OFFICE_SKY_CLOCK`) no longer do anything: the flags are still accepted, with a warning, so a deploy that passes them keeps starting, but they can be dropped.

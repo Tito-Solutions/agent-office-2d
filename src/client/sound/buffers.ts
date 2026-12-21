@@ -9,12 +9,8 @@ export interface Buffers {
   /** Soft thuds. Footsteps have their own samples (see feet.ts). */
   steps: AudioBuffer[];
   rustle: AudioBuffer;
-  /** A raindrop hitting the glass. */
-  drop: AudioBuffer;
   brown: AudioBuffer;
   white: AudioBuffer;
-  /** A slow, lumpy 0–1 signal for wobbling other sounds' volume. */
-  gurgle: AudioBuffer;
 }
 
 export function makeBuffers(ctx: BaseAudioContext): Buffers {
@@ -24,10 +20,8 @@ export function makeBuffers(ctx: BaseAudioContext): Buffers {
     mouse: keyClick(ctx, { body: 900, bright: 1, release: 0.07, decay: 400, len: 0.1 }),
     steps: [0, 1, 2].map(() => footstep(ctx)),
     rustle: rustle(ctx),
-    drop: sample(ctx, 0.06, (t) => (Math.sin(2 * Math.PI * 2400 * t * (1 - t * 5)) * 0.6 + (Math.random() * 2 - 1) * 0.4) * Math.exp(-t * 110), 0.9),
     brown: loopable(ctx, 6, brownNoise()),
     white: sample(ctx, 5, () => Math.random() * 2 - 1),
-    gurgle: loopable(ctx, 4, lumpy(ctx.sampleRate, 0.03, 0.11)),
   };
 }
 
@@ -67,21 +61,6 @@ function brownNoise(): () => number {
   return () => {
     last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
     return last * 3.5;
-  };
-}
-
-/** Wanders between random levels, holding each for `min`–`max` seconds. */
-export function lumpy(sr: number, min: number, max: number): () => number {
-  let level = 0;
-  let target = 0;
-  let hold = 0;
-  return () => {
-    if (--hold <= 0) {
-      target = Math.random() ** 2;
-      hold = Math.floor(rand(min, max) * sr);
-    }
-    level += (target - level) * (100 / sr);
-    return level;
   };
 }
 

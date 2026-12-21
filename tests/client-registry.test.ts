@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { Activities, Hooks, Interactions, Keys, Messages, TICK_PHASES, Ticks, Usables, View, type KeyPress } from '../src/client/core/registry.js';
+import { Hooks, Interactions, Keys, Messages, TICK_PHASES, Ticks, type KeyPress } from '../src/client/core/registry.js';
 
 type Msg = { t: 'hello'; n: number } | { t: 'bye' };
 
@@ -42,24 +42,20 @@ const press = (code: string, extra: Partial<{ key: string; repeat: boolean }> = 
 };
 type Press = ReturnType<typeof press>;
 
-test('keys go to the guards, then activities, then emotes, then bindings', () => {
+test('keys go to the guards, then emotes, then bindings', () => {
   const log: string[] = [];
   const keys = new Keys<Press>();
   keys.bind({ code: 'KeyE', run: () => void log.push('bound E') });
   keys.add('emote', (e) => (log.push('emote'), e.code === 'KeyG'));
-  keys.add('activity', (e) => (log.push('activity'), e.code === 'KeyE' && e.key === 'busy'));
   keys.add('guard', (e) => (log.push('guard'), e.key === 'typing'));
   assert.equal(keys.handle(press('KeyE', { key: 'typing' })), 'guard');
   assert.deepEqual(log, ['guard']);
   log.length = 0;
-  assert.equal(keys.handle(press('KeyE', { key: 'busy' })), 'activity');
-  assert.deepEqual(log, ['guard', 'activity']);
-  log.length = 0;
   assert.equal(keys.handle(press('KeyG')), 'emote');
-  assert.deepEqual(log, ['guard', 'activity', 'emote']);
+  assert.deepEqual(log, ['guard', 'emote']);
   log.length = 0;
   assert.equal(keys.handle(press('KeyE')), 'bound');
-  assert.deepEqual(log, ['guard', 'activity', 'emote', 'bound E']);
+  assert.deepEqual(log, ['guard', 'emote', 'bound E']);
   assert.equal(keys.handle(press('KeyZ')), null);
 });
 
@@ -109,13 +105,13 @@ test('ticks run phase by phase in the frame order, and in registration order wit
   const ticks = new Ticks();
   for (const phase of [...TICK_PHASES].reverse()) ticks.add(phase, () => log.push(phase));
   ticks.add('move', () => log.push('move 2'));
-  ticks.add('pre', (f) => log.push(`pre 2 ${f.dt}`));
+  ticks.add('render', (f) => log.push(`render 2 ${f.dt}`));
   ticks.run({ delta: 0.5, dt: 0.1, t: 3, now: 3000 });
   const want: string[] = [];
   for (const phase of TICK_PHASES) {
     want.push(phase);
-    if (phase === 'pre') want.push('pre 2 0.1');
     if (phase === 'move') want.push('move 2');
+    if (phase === 'render') want.push('render 2 0.1');
   }
   assert.deepEqual(log, want);
   assert.throws(() => ticks.add('nope' as never, () => {}));
@@ -124,172 +120,15 @@ test('ticks run phase by phase in the frame order, and in registration order wit
 test('a tick taken out mid-frame still runs the rest of that frame', () => {
   const log: string[] = [];
   const ticks = new Ticks();
-  const off = ticks.add('aim', () => {
+  const off = ticks.add('hud', () => {
     log.push('a');
     off();
   });
-  ticks.add('aim', () => log.push('b'));
+  ticks.add('hud', () => log.push('b'));
   const f = { delta: 0, dt: 0, t: 0, now: 0 };
   ticks.run(f);
   ticks.run(f);
   assert.deepEqual(log, ['a', 'b', 'b']);
-});
-
-type Why = 'trip' | 'walk';
-
-function activity(id: string, log: string[], opts: { on?: boolean; stopsFor?: Why[]; key?: string; camera?: boolean } = {}) {
-  const a = {
-    id,
-    on: opts.on ?? false,
-    active: () => a.on,
-    stop: (why: Why) => {
-      if (opts.stopsFor && !opts.stopsFor.includes(why)) return;
-      log.push(`${id} stops for ${why}`);
-      a.on = false;
-    },
-    key: (e: string) => (log.push(`${id} key ${e}`), e === opts.key),
-    takesCamera: opts.camera,
-  };
-  return a;
-}
-
-test('activities keep their declared order whatever order they were added in', () => {
-  const log: string[] = [];
-  const acts = new Activities<Why, string>(['hanger', 'climber', 'golf']);
-  const golf = activity('golf', log, { on: true, key: 'KeyE', camera: true });
-  const extra = activity('extra', log, { on: true });
-  const hanger = activity('hanger', log, { on: true, key: 'Escape' });
-  acts.add(golf);
-  acts.add(extra);
-  acts.add(hanger);
-  acts.add(activity('climber', log));
-  assert.deepEqual(
-    acts.all().map((a) => a.id),
-    ['hanger', 'climber', 'golf', 'extra'],
-  );
-  assert.equal(acts.current()?.id, 'hanger');
-  assert.equal(acts.busy(), true);
-  assert.equal(acts.running('golf'), true);
-  assert.equal(acts.running('climber'), false);
-  assert.equal(acts.any('takesCamera'), true);
-  assert.equal(acts.any('hidesHands'), false);
-  // Keys go to what's going on, in order, until one takes it.
-  assert.equal(acts.key('KeyE'), true);
-  assert.deepEqual(log, ['hanger key KeyE', 'golf key KeyE']);
-  assert.throws(() => acts.add(activity('golf', log)));
-});
-
-test('stopAll stops what is going on in order, but what is excepted or does not stop for that', () => {
-  const log: string[] = [];
-  const acts = new Activities<Why>(['hanger', 'climber', 'driver', 'golf']);
-  const hanger = activity('hanger', log, { on: true, stopsFor: ['trip'] });
-  const climber = activity('climber', log);
-  const driver = activity('driver', log, { on: true });
-  const golf = activity('golf', log, { on: true });
-  for (const a of [golf, driver, climber, hanger]) acts.add(a);
-  acts.stopAll('walk');
-  assert.deepEqual(log, ['driver stops for walk', 'golf stops for walk']);
-  assert.equal(hanger.on, true);
-  log.length = 0;
-  driver.on = golf.on = true;
-  acts.stopAll('trip', ['golf']);
-  assert.deepEqual(log, ['hanger stops for trip', 'driver stops for trip']);
-  assert.equal(golf.on, true);
-  log.length = 0;
-  acts.stopAll('trip');
-  assert.deepEqual(log, ['golf stops for trip']);
-  assert.equal(acts.busy(), false);
-  assert.equal(acts.current(), undefined);
-});
-
-test('stop stops one activity alone, only while it is going on, and it decides whether that stops it', () => {
-  const log: string[] = [];
-  const acts = new Activities<Why>(['hanger', 'driver']);
-  const hanger = activity('hanger', log, { on: true });
-  const driver = activity('driver', log, { stopsFor: ['trip'] });
-  acts.add(hanger);
-  acts.add(driver);
-  acts.stop('driver', 'trip');
-  assert.deepEqual(log, []);
-  driver.on = true;
-  acts.stop('driver', 'walk');
-  assert.deepEqual(log, []);
-  acts.stop('driver', 'trip');
-  assert.deepEqual(log, ['driver stops for trip']);
-  assert.equal(hanger.on, true);
-  // Nothing registered by that id: nothing happens.
-  acts.stop('golf', 'trip');
-  assert.deepEqual(log, ['driver stops for trip']);
-});
-
-test('an activity with both hands busy says so, only while it is going on', () => {
-  const acts = new Activities(['golf', 'driver']);
-  let golfing = false;
-  acts.add({ id: 'golf', active: () => golfing, stop: () => {}, bothHands: true, hidesHands: true });
-  acts.add({ id: 'driver', active: () => true, stop: () => {}, hidesHands: true });
-  assert.equal(acts.any('hidesHands'), true);
-  assert.equal(acts.any('bothHands'), false);
-  golfing = true;
-  assert.equal(acts.any('bothHands'), true);
-});
-
-test('an activity taken out is gone from the order', () => {
-  const acts = new Activities(['a', 'b']);
-  const off = acts.add({ id: 'a', active: () => true, stop: () => {} });
-  acts.add({ id: 'b', active: () => true, stop: () => {} });
-  off();
-  assert.deepEqual(
-    acts.all().map((a) => a.id),
-    ['b'],
-  );
-});
-
-test('view effects: the first grip that holds on, the field of view through each in order, updates, cover', () => {
-  const view = new View<'ladder' | 'pole'>();
-  const log: string[] = [];
-  let grip: 'ladder' | 'pole' | null = null;
-  let narrow = false;
-  let covered = false;
-  view.add({ fov: (f) => (narrow ? 24 : f), covers: () => covered, update: () => log.push('first') });
-  view.add({ grip: () => grip, fov: (f) => f + 0.5 * 16, update: () => log.push('second') });
-  view.add({ grip: () => 'pole' });
-  // The first effect holding on to something says what you hold.
-  assert.equal(view.grip(), 'pole');
-  grip = 'ladder';
-  assert.equal(view.grip(), 'ladder');
-  // Through each effect in the order they were added: the second widens what the first narrowed.
-  assert.equal(view.fov(55), 55 + 8);
-  narrow = true;
-  assert.equal(view.fov(55), 24 + 8);
-  view.update();
-  assert.deepEqual(log, ['first', 'second']);
-  assert.equal(view.covered(), false);
-  covered = true;
-  assert.equal(view.covered(), true);
-});
-
-test('view filters wrap the frame, the first outermost, and only those that are on', () => {
-  const view = new View();
-  const log: string[] = [];
-  const f = { delta: 0, dt: 0, t: 7, now: 0 };
-  let drunk = true;
-  view.add({ filter: { begin: () => (log.push('outer begin'), true), end: (x) => void log.push(`outer end ${x.t}`) } });
-  view.add({ filter: { begin: () => (log.push('drunk begin'), drunk), end: () => void log.push('drunk end') } });
-  view.draw(f, () => log.push('draw'));
-  assert.deepEqual(log, ['outer begin', 'drunk begin', 'draw', 'drunk end', 'outer end 7']);
-  log.length = 0;
-  drunk = false;
-  view.draw(f, () => log.push('draw'));
-  assert.deepEqual(log, ['outer begin', 'drunk begin', 'draw', 'outer end 7']);
-});
-
-test('an effect taken out stops having a say', () => {
-  const view = new View();
-  const off = view.add({ fov: (f) => f * 2, covers: () => true });
-  assert.equal(view.fov(10), 20);
-  off();
-  assert.equal(view.fov(10), 10);
-  assert.equal(view.covered(), false);
 });
 
 test('hooks run in the order they were added, and one taken out stops running', () => {
@@ -319,25 +158,6 @@ test('a hook added while the hooks run runs from the next time on', () => {
   hooks.run();
   assert.deepEqual(log, ['first', 'late']);
 });
-
-test('usables: each source a list, in the order they were added, read when asked, and only the pickables there are', () => {
-  const pictures = ['frame'];
-  let dogAt = 'kitchen';
-  const usables = new Usables<string, string>();
-  usables.add({ usable: () => pictures });
-  const offDog = usables.add({ usable: () => [`dog in the ${dogAt}`], pickable: () => 'dog' });
-  usables.add({ usable: () => ['ball'] });
-  assert.deepEqual(usables.lists(), [['frame'], ['dog in the kitchen'], ['ball']]);
-  assert.deepEqual(usables.pickables(), ['dog']);
-  pictures.push('poster');
-  dogAt = 'lounge';
-  assert.deepEqual(usables.lists(), [['frame', 'poster'], ['dog in the lounge'], ['ball']]);
-  offDog();
-  assert.deepEqual(usables.lists(), [['frame', 'poster'], ['ball']]);
-  assert.deepEqual(usables.pickables(), []);
-});
-
-type It = { kind: 'desk' | 'dog' | 'tv'; name?: string };
 
 test('interactions: one definition per kind, with its reach, hint and use', () => {
   const log: string[] = [];
