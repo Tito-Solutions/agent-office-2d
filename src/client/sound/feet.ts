@@ -1,13 +1,12 @@
-import { lumpy, sample } from './buffers';
+import { sample } from './buffers';
 import { rand } from './dsp';
 
 // What a footstep is made of. A foot comes down in two parts, the heel and then the ball of the foot,
-// and what you hear of each is the ground: a plank knocks, concrete ticks, grass swishes, the castle's
-// flagstones clack and the hall answers. So each kind of ground has a few samples of each part, no two
-// alike, made the first time someone walks on it. steps.ts puts them together into steps.
+// and what you hear of each is the ground: a plank knocks, concrete ticks. So each kind of ground has
+// a few samples of each part, no two alike, made the first time someone walks on it. steps.ts puts them together into steps.
 
 /** What's underfoot. */
-export type Ground = 'wood' | 'concrete' | 'grass' | 'stone';
+export type Ground = 'wood' | 'concrete';
 
 /** The two parts of a step on one kind of ground, a few of each. */
 export interface Footfalls {
@@ -90,7 +89,7 @@ const RECIPES: Record<Ground, Recipe> = {
       return (t) => slap() * hit(t, 1, 8) * 0.6 + thump() * hit(t, 2, 11) * 0.5 + board(t) * 0.5;
     },
   },
-  // Concrete and asphalt, in the garage and down on the street: nothing rings, so it's a hard tick, a
+  // Concrete, on the landing outside the office's door: nothing rings, so it's a hard tick, a
   // short dead thud and the grit under the sole.
   concrete: {
     seconds: 0.14,
@@ -106,44 +105,6 @@ const RECIPES: Record<Ground, Recipe> = {
       const thud = dull(sr, 600);
       const grains = grit(sr, rand(3400, 4600), 1800);
       return (t) => slap() * hit(t, 0.8, 6) * 0.45 + thud() * hit(t, 1.5, 9) * 0.6 + grains() * hit(t, 6, 28) * 0.2;
-    },
-  },
-  // Grass, past the pavement: no tick at all, a soft thump in the turf and the blades swishing round
-  // the shoe, unevenly.
-  grass: {
-    seconds: 0.26,
-    heel(sr) {
-      const thump = dull(sr, 300);
-      const swish = band(sr, rand(1800, 2600), 0.9);
-      const blades = lumpy(sr, 0.004, 0.012);
-      return (t) => thump() * hit(t, 5, 26) * 0.7 + swish() * (0.25 + blades()) * hit(t, 9, 30) * 0.5;
-    },
-    toe(sr) {
-      const thump = dull(sr, 420);
-      const swish = band(sr, rand(2200, 3200), 0.9);
-      const blades = lumpy(sr, 0.004, 0.012);
-      return (t) => thump() * hit(t, 6, 20) * 0.4 + swish() * (0.25 + blades()) * hit(t, 14, 45) * 0.4;
-    },
-  },
-  // The castle's flagstones: a hard clack, and the hall saying it back for a moment after.
-  stone: {
-    seconds: 0.5,
-    heel(sr) {
-      const tick = band(sr, rand(1700, 2300), 1.4);
-      const thud = dull(sr, 300);
-      const f = rand(520, 680);
-      const flag = [ring(f, 9), ring(f * rand(2, 2.4), 5)];
-      const hall = band(sr, rand(600, 900), 0.6, dull(sr, 2200));
-      // The blow itself is over in a tenth of a second: after that there's only the hall to work out.
-      const blow: Voice = (t) => (t > 0.1 ? 0 : tick() * hit(t, 0.2, 3) * 0.5 + thud() * hit(t, 1, 12) * 0.5 + flag[0](t) * 0.6 + flag[1](t) * 0.3);
-      return (t) => blow(t) + hall() * hit(t - 0.018, 12, 150) * 0.016;
-    },
-    toe(sr) {
-      const slap = band(sr, rand(1500, 2000), 1);
-      const thud = dull(sr, 520);
-      const hall = band(sr, rand(700, 1100), 0.6, dull(sr, 2200));
-      const blow: Voice = (t) => (t > 0.1 ? 0 : slap() * hit(t, 0.8, 7) * 0.5 + thud() * hit(t, 1.5, 9) * 0.4);
-      return (t) => blow(t) + hall() * hit(t - 0.018, 12, 130) * 0.014;
     },
   },
 };

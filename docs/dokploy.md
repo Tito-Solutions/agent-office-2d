@@ -36,7 +36,7 @@ The office listens on `127.0.0.1:4600` inside its container, and everyone reache
 
 | On the volume | What it holds |
 | --- | --- |
-| `/data/home/agent-office` | The office's own data: the password hash, accounts and invites, floors, chat, settings, arcade scores, each account's own Claude and GitHub sign-ins |
+| `/data/home/agent-office` | The office's own data: the password hash, accounts and invites, floors, chat, settings, each account's own Claude and GitHub sign-ins |
 | `/data/home/workspace` | The projects, cloned as `<owner>/<repo>`, with the workers' worktrees |
 | `/data/home/.local`, `.claude`, `.claude.json` | Claude Code itself, its sign-in, and the sessions workers resume |
 | `/data/home/.config/gh`, `.gitconfig` | The GitHub CLI's sign-in and git's name and email |
@@ -72,7 +72,7 @@ deploy/dokploy.sh ssh | logs           # a shell in the container / follow the o
 
 **GitHub.** By default your local `gh auth token` signs the GitHub CLI in, in the office. Anyone who can use the office can use that token, so pass `--github-token <fine-grained token>` or `--no-github-token` if that's too much. Codex and OpenCode aren't in the image: add them to `deploy/container/Dockerfile` if you use them.
 
-**Other settings.** The office reads the same environment variables as anywhere else ([configuration](configuration.md)). Add them on the application's **Environment** tab in Dokploy, like `AGENT_OFFICE_CITY=Portland, Oregon`, then run `deploy/dokploy.sh restart`. `up` sets only its own variables there and keeps the rest.
+**Other settings.** The office reads the same environment variables as anywhere else ([configuration](configuration.md)). Add them on the application's **Environment** tab in Dokploy, like `AGENT_OFFICE_MAX_WORKERS=6`, then run `deploy/dokploy.sh restart`. `up` sets only its own variables there and keeps the rest.
 
 **Several offices.** `--name <name>` gives each its own project, application, volume and state directory; give each its own `--ssh-port` too.
 

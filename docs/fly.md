@@ -33,7 +33,7 @@ The office listens on `127.0.0.1:4600` in its machine, and everyone reaches it t
 
 | On the volume | What it holds |
 | --- | --- |
-| `/data/home/agent-office` | The office's own data: the password hash, accounts and invites, floors, chat, settings, arcade scores, each account's own Claude and GitHub sign-ins |
+| `/data/home/agent-office` | The office's own data: the password hash, accounts and invites, floors, chat, settings, each account's own Claude and GitHub sign-ins |
 | `/data/home/workspace` | The projects, cloned as `<owner>/<repo>`, with the workers' worktrees |
 | `/data/home/.local`, `.claude`, `.claude.json` | Claude Code itself, its sign-in, and the sessions workers resume |
 | `/data/home/.config/gh`, `.gitconfig` | The GitHub CLI's sign-in and git's name and email |
@@ -76,7 +76,7 @@ deploy/fly.sh ssh | logs              # a shell in the machine / follow the offi
 
 **GitHub.** By default your local `gh auth token` signs the GitHub CLI in, in the office. Anyone who can use the office can use that token, so pass `--github-token <fine-grained token>` or `--no-github-token` if that's too much. Codex and OpenCode aren't in the image: add them to `deploy/container/Dockerfile` if you use them.
 
-**Other settings.** The office reads the same environment variables as anywhere else ([configuration](configuration.md)). Set them as secrets on the app: `fly secrets set -a <app> AGENT_OFFICE_CITY="Portland, Oregon"`. That restarts the machine. Don't edit the `fly.toml` in `~/.config/agent-office/fly/<name>/`, because `deploy/fly.sh` writes it again before every deploy.
+**Other settings.** The office reads the same environment variables as anywhere else ([configuration](configuration.md)). Set them as secrets on the app: `fly secrets set -a <app> AGENT_OFFICE_MAX_WORKERS=6`. That restarts the machine. Don't edit the `fly.toml` in `~/.config/agent-office/fly/<name>/`, because `deploy/fly.sh` writes it again before every deploy.
 
 **Cost.** Fly bills the machine by the second while it runs, plus the volume, the dedicated IPv4 address and the volume's snapshots. Nothing pauses by itself: `deploy/fly.sh pause` stops the machine's share, and `deploy/fly.sh destroy` stops all of it. Destroying deletes the app with its machine, volume and address, and everything on them.
 

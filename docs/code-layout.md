@@ -21,12 +21,12 @@ They're in `core/registry.ts`, and each is a field of `ctx`. Every registration 
 | Registry | What it's for |
 | --- | --- |
 | `ctx.messages` | Server messages. `on(type, fn)` runs `fn` once the store has applied the message (`'before'` as a third argument: before it has); `onAny(fn)` runs on every message. |
-| `ctx.keys` | Key presses. `add(stage, fn)` for the stages before the office's own keys (`guard`, `activity`, `emote`), and `bind({ code, when, run })` for a key of the office's own. |
-| `ctx.ticks` | What runs each frame. `add(phase, fn)`, where the phases run in `TICK_PHASES` order: `pre`, `steer`, `vehicles`, `move`, `moved`, `play`, `me`, `others`, `world`, `env`, `aim`, `hud`, `render`. Within a phase, ticks run in install order. The office uses `move` (you walk), `me` (the camera, where you are, what you hear), `others` (everyone else), `world` (the confetti), `hud` (the hint bar) and `render` (drawing). |
+| `ctx.keys` | Key presses. `add(stage, fn)` for the stages before the office's own keys (`guard`, `emote`), and `bind({ code, when, run })` for a key of the office's own. |
+| `ctx.ticks` | What runs each frame. `add(phase, fn)`, where the phases run in `TICK_PHASES` order: `move` (you walk), `me` (the camera, where you are, what you hear), `others` (everyone else), `world` (the confetti), `hud` (the hint bar) and `render` (drawing). Within a phase, ticks run in install order. |
 | `ctx.interactions` | What each kind of thing you can use does: `define(kind, { reach, hint, use })`, once per kind. `reach` is how close (meters) you have to be. |
 | `ctx.windowOpened` | What lets go when a window opens (the emote wheel). |
 
-`tests/client-registry.test.ts` pins how each one orders and dispatches. The registries the 3D office used for what took over the controls (`Activities`, `View`, `Usables`) are still in `registry.ts`, tested and unused.
+`tests/client-registry.test.ts` pins how each one orders and dispatches.
 
 ### Folders
 
@@ -34,7 +34,7 @@ They're in `core/registry.ts`, and each is a field of `ctx`. Every registration 
 - **`core/`** is the office's own parts that aren't a feature: the floor's plan (`plan.ts`: the room, the desks, what's in the way and what there is to use, from `shared/layout.ts`), you (`player.ts`: stepping with the keys; `features/walking/` puts you where you click in a blink, on the nearest clear spot of `shared/nav.ts`'s grid), the camera (`camera.ts`), the frame loop (`loop.ts`), drawing the floor (`render.ts`, with the pieces in `core/draw/`: the room, the people and the workers, text, the confetti), what you're near (`interact.ts`), the hint bar (`hintbar.ts`, with the pieces every hint is made of in `hint.ts`), floors and the elevator (`travel.ts`), arriving (`arrival.ts`), where you are (`place.ts`), and the kinds of thing you can use (`types.ts`).
 - **`input/`** is the keyboard (`keyboard.ts`, which walks you and hands every other press to `ctx.keys`), the mouse and fingers on the floor (`pointer.ts`: clicking to go somewhere or use something, the wheel and pinching to zoom), and windows and the office taking turns with the keys (`focus.ts`).
 - **`state/`** is the store. `store.ts` declares the core fields (who you are, the people, the floors, and the floor you're on with its workers, boards and queue), and `core.ts` keeps them up to date. Everything else is a slice in `state/slices/`: a module that adds its fields and topics to `Store` and `Topics` (`declare module '../store'`), sets where they start (`init`), and says what it takes in from each server message (`on`) and from each floor you arrive on (`enter`). Slices run in the order of `SLICES` in `state/slices/index.ts`, which is the order their topics fire in, so a new one goes at the end. Features follow a topic with `store.on('<topic>', fn)`. What the browser remembers between visits is `persist.ts`.
-- **`ui/`** is the app shell: the HUD, the menu and the windows (settings, the palette, terminals, changes, the queue, the character select, and the GitHub windows in `ui/github/`). Each module imports its own stylesheet (`import './palette.css'`), as a feature's `ui.ts` does (`import './ui.css'`).
+- **`ui/`** is the app shell: the HUD, the menu and the windows (settings, the palette, terminals (`terminal.ts` loads `terminal-window.ts`, and xterm with it, the first time one opens), changes, the queue, the character select, and the GitHub windows in `ui/github/`). Each module imports its own stylesheet (`import './palette.css'`), as a feature's `ui.ts` does (`import './ui.css'`).
 - **`sound/`** is the office's sound. `OfficeSound` (`sound/index.ts`, the `ctx.sound` every part uses) is a facade over `AudioCore` (`sound/core.ts`: the audio context, its buses, where your ears are) and the recipes, each in a file of its own, here (`steps.ts`, `typing.ts`) or in its feature's folder (`features/gong/sound.ts`).
 - **`shared/`** (`src/client/shared/`) is what the office and the phone view at `/lite` both use: the tab title and hiring. The phone view loads nothing from `core/`, `features/` or `input/`; `tests/client-structure.test.ts` follows `lite.ts`'s imports to check.
 
@@ -57,7 +57,7 @@ The floor is drawn every frame by `core/render.ts`, through the `Camera` (`core/
 - **`providers/`** holds one adapter per agent CLI (see [Adding an agent provider](#adding-an-agent-provider)).
 - **`tunnel/`** is `agent-office tunnel`, the one part that runs on someone's own computer instead of the office's: it asks the office for the workers' web servers (`/api/services`, in `http/routes/services.ts`) and listens on each one's port there. It imports nothing from the office but what the two say to each other (`tunnel/wire.ts`) and the cookie's name.
 
-The rest of `src/server/` is a module per service or per thing a floor keeps (`queue.ts`, `meetings.ts`, `whiteboard.ts`), made by the office or by each `Floor` (`floor.ts`). A few of them (`dog.ts`, `jukebox.ts`, `cabinet.ts`, `court.ts`, `garage.ts`, `jail.ts`, `decor.ts`, `maps.ts`, `theme.ts`, `sky.ts`) keep state the 2D office no longer shows; they stay so the protocol, and older clients, keep working.
+The rest of `src/server/` is a module per service or per thing a floor keeps (`queue.ts`, `meetings.ts`, `whiteboard.ts`), made by the office or by each `Floor` (`floor.ts`).
 
 ## Shared
 
@@ -65,13 +65,13 @@ The rest of `src/server/` is a module per service or per thing a floor keeps (`q
 - **`providers.ts`** is the provider table: every agent a worker can run, and what the office knows about each.
 - **`layout.ts`** is the floor: every desk, board, wall, door and window in meters, which the client draws and walks and the server validates. **`nav.ts`** is the half-meter grid of what's in the way, and the way round it.
 
-The rest is data and pure code both sides use: the floor's maps (`shared/maps/`), the sun, the garage and so on, which the server still keeps.
+The rest is data and pure code both sides use: the meetings, the floor plan, the providers, search and so on.
 
 ## Adding a feature
 
 A new feature adds files of its own and one line in each list it joins. For something on the floor that everyone there sees and uses, that's:
 
-1. **Its messages** in a protocol domain file (`src/shared/protocol/toys.ts`, say). A new domain file also goes in `protocol.ts`: its `import type`, its `export *` and its members of the unions.
+1. **Its messages** in a protocol domain file (`src/shared/protocol/whiteboard.ts`, say). A new domain file also goes in `protocol.ts`: its `import type`, its `export *` and its members of the unions.
 2. **A server handler file**, `src/server/ws/handlers/<name>.ts`, and its line in `handlers` in `ws/handlers/index.ts`. If it keeps something per person, its `FeatureHooks` go in `features` there; if people arriving on a floor need its state, that's a field of `FloorView` (`protocol/floors.ts`) and its piece in `views`. What a floor keeps is a module of its own in `src/server/`, which `Floor` makes.
 3. **A state slice**, `src/client/state/slices/<name>.ts`, and its line at the end of `SLICES` in `state/slices/index.ts`.
 4. **`src/client/features/<name>/`** with its `install<Name>(ctx, deps)`, and its line in `main.ts`. If another part needs what it returns, a line in `Parts` (`core/parts.ts`) too.

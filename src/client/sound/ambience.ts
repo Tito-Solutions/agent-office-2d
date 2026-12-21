@@ -1,6 +1,6 @@
 import { NowAndThen, type AudioCore } from './core';
 import { biquad, pick, rand, randInt } from './dsp';
-import { FRIDGE } from './places';
+import { FRIDGE, WINDOWS } from './places';
 
 // ---- Around the room --------------------------------------------------------------------------
 
@@ -10,7 +10,7 @@ export function startRoomTone(a: AudioCore) {
   const rumble = a.noise(a.buf.brown, true);
   const rumbleG = ctx.createGain();
   rumbleG.gain.value = 0.07;
-  rumble.connect(biquad(ctx, 'lowpass', 300, 0.7)).connect(rumbleG).connect(a.indoors);
+  rumble.connect(biquad(ctx, 'lowpass', 300, 0.7)).connect(rumbleG).connect(a.ambience);
   // ...and the air vents, swelling slowly.
   const air = a.noise(a.buf.white, true);
   const airG = ctx.createGain();
@@ -20,13 +20,13 @@ export function startRoomTone(a: AudioCore) {
   const swellDepth = ctx.createGain();
   swellDepth.gain.value = 0.004;
   swell.connect(swellDepth).connect(airG.gain);
-  air.connect(biquad(ctx, 'bandpass', 650, 0.5)).connect(airG).connect(a.indoors);
+  air.connect(biquad(ctx, 'bandpass', 650, 0.5)).connect(airG).connect(a.ambience);
   rumble.start();
   air.start();
   swell.start();
 }
 
-/** The kitchen's fridge, humming away (not in a castle). */
+/** The kitchen's fridge, humming away. */
 export class Fridge {
   private fridge: { gain: GainNode; on: boolean; next: number } | null = null;
 
@@ -47,7 +47,7 @@ export class Fridge {
     hum.connect(tone);
     whine.connect(whineG).connect(tone);
     const out = this.a.panner(FRIDGE, 1, 1.6);
-    tone.connect(gain).connect(out).connect(this.a.indoors);
+    tone.connect(gain).connect(out).connect(this.a.ambience);
     hum.start();
     whine.start();
     this.fridge = { gain, on: false, next: ctx.currentTime + rand(3, 12) };
@@ -57,27 +57,19 @@ export class Fridge {
   tickFridge(now: number) {
     const f = this.fridge;
     if (!f || now < f.next) return;
-    // No fridge in a castle: it goes quiet, and doesn't clunk.
-    if (this.a.hall) {
-      f.on = false;
-      f.gain.gain.setTargetAtTime(0, now, 0.3);
-      f.next = now + 20;
-      return;
-    }
     f.on = !f.on;
     f.gain.gain.setTargetAtTime(f.on ? 0.06 : 0, now, f.on ? 0.6 : 0.3);
     f.next = now + (f.on ? rand(25, 50) : rand(20, 45));
-    this.a.play(pick(this.a.buf.steps), { at: FRIDGE, gain: 0.25, rate: 0.6, ref: 1, rolloff: 1.6, dest: this.a.indoors });
+    this.a.play(pick(this.a.buf.steps), { at: FRIDGE, gain: 0.25, rate: 0.6, ref: 1, rolloff: 1.6, dest: this.a.ambience });
     this.a.count(f.on ? 'fridgeOn' : 'fridgeOff');
   }
-
 }
 
 /** A few chirps from outside one of the windows. */
 function birds(a: AudioCore, now: number) {
   const ctx = a.ctx!;
   a.count('birds');
-  const out = a.panner(pick(a.windows()), 2, 1.2);
+  const out = a.panner(pick(WINDOWS), 2, 1.2);
   // Heard through the glass.
   out.connect(biquad(ctx, 'lowpass', 5000, 0.7)).connect(a.ambience);
   const base = rand(2400, 4200);
@@ -106,7 +98,7 @@ function birds(a: AudioCore, now: number) {
 function crickets(a: AudioCore, now: number) {
   const ctx = a.ctx!;
   a.count('crickets');
-  const out = a.panner(pick(a.windows()), 2, 1.2);
+  const out = a.panner(pick(WINDOWS), 2, 1.2);
   out.connect(biquad(ctx, 'lowpass', 6000, 0.7)).connect(a.ambience);
   const freq = rand(4200, 5200);
   let t = now + 0.05;
@@ -127,56 +119,25 @@ function crickets(a: AudioCore, now: number) {
   }
 }
 
-/** Birds by day, and not in the rain: every so often, and sometimes another answers from a different window. */
+/** Birds by day: every so often, and sometimes another answers from a different window. */
 export function birdsong(a: AudioCore): NowAndThen {
   return new NowAndThen(
     () => rand(5, 15),
     // Sometimes another bird answers from a different window.
     () => (Math.random() < 0.35 ? rand(1.5, 4) : rand(12, 35)),
     (now) => {
-      const { rain, night } = a.weather;
-      // Birds sing by day, and not in the rain (or out in space).
-      if (night < 0.5 && rain < 0.1 && !a.hall?.vacuum) birds(a, now);
+      if (a.night < 0.5) birds(a, now);
     },
   );
 }
 
-/** A cricket at night, when it's dry. */
+/** A cricket at night. */
 export function nightCrickets(a: AudioCore): NowAndThen {
   return new NowAndThen(
     () => rand(2, 6),
     () => rand(3, 8),
     (now) => {
-      const { rain, night } = a.weather;
-      if (night > 0.6 && rain < 0.05 && !a.hall?.vacuum) crickets(a, now);
+      if (a.night > 0.6) crickets(a, now);
     },
   );
-}
-
-// ---- The roof ---------------------------------------------------------------------------------
-
-export function startWind(a: AudioCore) {
-  const ctx = a.ctx!;
-  // Traffic, far below…
-  const city = a.noise(a.buf.brown, true);
-  const cityG = ctx.createGain();
-  cityG.gain.value = 0.08;
-  city.connect(biquad(ctx, 'lowpass', 420, 0.6)).connect(cityG).connect(a.outside);
-  // …and the wind, gusting and dropping, whistling higher as it picks up.
-  const wind = a.noise(a.buf.white, true);
-  const tone = biquad(ctx, 'bandpass', 520, 0.8);
-  const windG = ctx.createGain();
-  windG.gain.value = 0.012;
-  const gust = ctx.createOscillator();
-  gust.frequency.value = 0.08;
-  const gustDepth = ctx.createGain();
-  gustDepth.gain.value = 0.009;
-  gust.connect(gustDepth).connect(windG.gain);
-  const pitch = ctx.createGain();
-  pitch.gain.value = 220;
-  gust.connect(pitch).connect(tone.frequency);
-  wind.connect(tone).connect(windG).connect(a.outside);
-  city.start();
-  wind.start();
-  gust.start();
 }

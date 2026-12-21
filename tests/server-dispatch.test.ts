@@ -92,11 +92,11 @@ class Browser {
     this.inbox = [];
   }
 
-  /** The types of the next `n` messages, in the order they came, leaving out the elevator's list and the dog, who goes about its day. */
+  /** The types of the next `n` messages, in the order they came, leaving out the elevator's list. */
   async next(n: number, ms = 5000): Promise<string[]> {
     const until = Date.now() + ms;
     for (;;) {
-      const got = this.inbox.filter((m) => m.t !== 'floors' && m.t !== 'dog');
+      const got = this.inbox.filter((m) => m.t !== 'floors');
       if (got.length >= n) {
         this.inbox = [];
         return got.slice(0, n).map((m) => m.t);
@@ -267,12 +267,7 @@ test('welcomes a browser and dispatches what it sends', async () => {
   assert.equal(ada?.name, 'Ada');
   assert.equal(ada?.color, '#ff8a5b');
   assert.equal(ada?.floor, floor.id);
-  assert.deepEqual(Object.keys(welcome).slice(-17), ['floor', 'project', 'workers', 'issues', 'pulls', 'queue', 'decor', 'plan', 'services', 'dog', 'ball', 'cars', 'jail', 'jukebox', 'whiteboard', 'meeting', 'cabinet']);
-
-  a.send({ t: 'ping', at: 42 });
-  const pong = await a.take('pong');
-  assert.equal(pong.at, 42);
-  assert.equal(typeof pong.now, 'number');
+  assert.deepEqual(Object.keys(welcome).slice(-10), ['floor', 'project', 'workers', 'issues', 'pulls', 'queue', 'plan', 'services', 'whiteboard', 'meeting']);
 
   // Someone else walks in: each sees the other.
   const b = await Browser.open('?name=Bo');
@@ -316,8 +311,8 @@ test('welcomes a browser and dispatches what it sends', async () => {
 
   // Frames that aren't messages, or whose type isn't one, are dropped; the office carries on.
   for (const odd of ['not json', '42', 'null', '"text"', '[]', {}, { t: 'nope' }, { t: 'constructor' }, { t: '__proto__' }, { t: 'toString' }, { t: 'hasOwnProperty' }, { t: '__defineGetter__' }, { t: 7 }, { t: ['ping'], at: 99 }]) a.send(odd);
-  a.send({ t: 'ping', at: 43 });
-  assert.equal((await a.take('pong')).at, 43);
+  a.send({ t: 'floor.go', floor: 'the last word' });
+  assert.equal((await a.take('toast', (m) => m.text === 'No such floor')).text, 'No such floor');
   assert.deepEqual(a.pending('toast'), []);
 
   await b.close();
@@ -325,31 +320,19 @@ test('welcomes a browser and dispatches what it sends', async () => {
   await a.close();
 });
 
-test('the toys on a floor, and letting go of them on leaving the floor or the office', async () => {
-  const floor = office.floors()[0];
+test('the gong and the whiteboard, and letting go of the whiteboard on leaving the office', async () => {
   const a = await Browser.open('?name=Cy');
   const cy = (await a.take('welcome')).you;
   const b = await Browser.open('?name=Di');
   await b.take('welcome');
   await a.take('peer.join');
 
-  a.send({ t: 'jukebox.skip' });
-  assert.equal((await b.take('jukebox')).state.on, true);
-  assert.match((await b.take('toast', (m) => m.text.startsWith('⏭️'))).text, /^⏭️ Cy skipped to “.+”$/);
-  a.send({ t: 'jukebox.stop' });
-  assert.equal((await b.take('jukebox')).state.on, false);
-  assert.equal((await b.take('toast', (m) => m.text.startsWith('🔇'))).text, '🔇 Cy turned the jukebox off');
-  a.send({ t: 'dog.name', name: 'Rex' });
-  assert.equal((await b.take('toast', (m) => m.text.startsWith('🐶'))).text, '🐶 Cy named the dog Rex');
-
-  // The gong once, not twice in a row; no air horn off the roof, and no golf without a club.
+  // The gong once, not twice in a row.
   a.send({ t: 'gong' });
   a.send({ t: 'gong' });
-  a.send({ t: 'horn' });
-  a.send({ t: 'golf', yaw: 0, loft: 0.5, power: 0.5 });
-  a.send({ t: 'act', golf: true });
-  a.send({ t: 'golf', yaw: 0.25, loft: 0.5, power: 0.5 });
-  assert.deepEqual(await b.next(3), ['gong', 'peer.act', 'golf']);
+  assert.equal((await b.take('gong')).by, 'Cy');
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.deepEqual(b.pending('gong'), []);
 
   a.send({ t: 'wb.open' });
   assert.deepEqual((await b.take('wb.people')).people, [cy]);
@@ -357,30 +340,11 @@ test('the toys on a floor, and letting go of them on leaving the floor or the of
   assert.equal((await a.take('wb.people', (m) => m.people.length === 2)).people.length, 2);
   a.send({ t: 'wb.pointer', x: 1, y: 2, tool: 'laser', button: 'down' });
   assert.deepEqual(await b.take('wb.pointer'), { t: 'wb.pointer', id: cy, x: 1, y: 2, tool: 'laser', button: 'down' });
+  await b.drain();
 
-  const holdEverything = async () => {
-    a.send({ t: 'wb.open' });
-    a.send({ t: 'ball.take' });
-    assert.equal((await b.take('ball')).ball.holder, cy);
-    a.send({ t: 'car.enter', car: 0, seat: 'driver' });
-    await a.take('cars', (m) => m.answer === true);
-    await b.take('cars');
-    a.send({ t: 'cabinet.play' });
-    assert.equal((await b.take('cabinet')).state.player?.id, cy);
-    await b.drain();
-  };
-  await holdEverything();
-  // Up to the roof: the floor sees the arcade free up, Cy go, and then the whiteboard, the ball and the car.
-  a.send({ t: 'floor.go', floor: '@roof' });
-  assert.equal((await a.take('floor.enter')).floor, '@roof');
-  assert.deepEqual(await b.next(5), ['cabinet', 'peer.update', 'wb.people', 'ball', 'cars']);
-
-  a.send({ t: 'floor.go', floor: floor.id });
-  assert.equal((await a.take('floor.enter')).floor, floor.id);
-  await holdEverything();
-  // Out of the office: the whiteboard, the arcade, the ball and the car, then Cy's gone.
+  // Out of the office: the whiteboard lets go of Cy, then Cy's gone.
   await a.close();
-  assert.deepEqual(await b.next(5), ['wb.people', 'cabinet', 'ball', 'cars', 'peer.leave']);
+  assert.deepEqual(await b.next(2), ['wb.people', 'peer.leave']);
   await b.close();
 });
 
@@ -390,12 +354,6 @@ test('settings, accounts, sign-ins and the boards answer as before', async () =>
   const warned = async (text: string) => assert.equal((await a.take('toast', (m) => m.level === 'warn')).text, text);
   const told = async (start: string) => (await a.take('toast', (m) => m.level === 'info' && m.text.startsWith(start))).text;
 
-  a.send({ t: 'theme.set', pick: 'nope' });
-  a.send({ t: 'theme.set', pick: 'off' });
-  assert.equal((await a.take('theme')).state.pick, 'off');
-  assert.equal(await told('Eve took'), 'Eve took the holiday decorations down');
-  a.send({ t: 'map.set', map: 'nowhere' });
-  await warned('There’s no map by that name, or it won’t load: see ⚙️ Settings');
   a.send({ t: 'machine.limit', limit: 0 });
   await warned('The worker limit is a whole number from 1 to 500');
   a.send({ t: 'machine.limit', limit: 3 });
@@ -464,8 +422,8 @@ test('settings, accounts, sign-ins and the boards answer as before', async () =>
   a.send({ t: 'floor.go', floor: office.floors()[0].id });
 
   // The last word: nothing else came back for any of it.
-  a.send({ t: 'ping', at: 44 });
-  assert.equal((await a.take('pong')).at, 44);
+  a.send({ t: 'floor.go', floor: 'the last word' });
+  assert.equal((await a.take('toast', (m) => m.text === 'No such floor')).text, 'No such floor');
   assert.deepEqual([...a.pending('toast'), ...a.pending('gh.merged'), ...a.pending('gh.closed')], []);
   a.send({ t: 'machine.limit', limit: null });
   await a.take('machine', (m) => m.state.limit === undefined);

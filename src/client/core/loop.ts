@@ -29,13 +29,13 @@ export function installLoop(ctx: Ctx, core: CoreState, parts: Pick<Parts, 'place
   }
 
   /** What you hear, from where you stand, and your footsteps. */
-  function listen({ now }: Frame) {
+  function listen() {
     const { player, sound } = ctx;
     sound.update({ x: player.pos.x, y: 1.4, z: player.pos.z, fx: Math.sin(player.facing), fz: Math.cos(player.facing) });
     // Night falls by the clock on the wall: the birds outside give way to the crickets.
-    const hour = new Date(now ? Date.now() : Date.now()).getHours() + new Date().getMinutes() / 60;
-    const night = hour < 6 ? 1 : hour < 7.5 ? 1 - (hour - 6) / 1.5 : hour < 19 ? 0 : hour < 21 ? (hour - 19) / 2 : 1;
-    sound.setWeather(0, night);
+    const at = new Date();
+    const hour = at.getHours() + at.getMinutes() / 60;
+    sound.setNight(hour < 6 ? 1 : hour < 7.5 ? 1 - (hour - 6) / 1.5 : hour < 19 ? 0 : hour < 21 ? (hour - 19) / 2 : 1);
     const s = Math.floor(player.walkPhase / Math.PI);
     if (s !== stride) {
       stride = s;
