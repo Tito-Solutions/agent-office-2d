@@ -3,6 +3,8 @@
  * the boards along the north wall, the desks and chairs, the lounge, the kitchen, the meeting room
  * under the loft, the whiteboard, the bookshelf, the gong, the plants, and the back office as far as
  * it's built out. Everything is where shared/layout.ts has it, so what you walk round is what you see.
+ * It's drawn once into core/draw/layer.ts's offscreen canvas and kept, so nothing in it may move by itself:
+ * whatever it shows has to be in RoomState (and RoomLayer's key).
  */
 import { BALCONY_DOOR, BOARDS, BOOKSHELF, DESK_SIZE, ELEVATOR, ELEVATOR_FRONT, EXIT_DOOR, FLOOR, GONG, KIOSK, MEETING_ROOM, MEETING_TABLE, STAIRS, TV, WHITEBOARD, WINDOWS, WING, deskSeat, plantsAt, wingMinZ, type DeskDef } from '../../../shared/layout';
 import type { FloorPalette } from '../../../shared/floors';
@@ -27,8 +29,6 @@ export interface RoomState {
   meeting: string;
   /** Who's drawing on the whiteboard (names), or ''. */
   drawing: string;
-  /** Whether labels fit on screen. */
-  now: number;
 }
 
 /** Rectangles in meters, drawn through the camera. */
