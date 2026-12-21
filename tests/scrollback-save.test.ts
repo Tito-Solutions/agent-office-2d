@@ -77,8 +77,34 @@ test('the regular save keeps the last SAVED_LINES; a clean stop saves the whole 
   // A worker that went quiet has nothing 'unsaved', and the short save is all that is on disk for it:
   // the clean stop writes it whole anyway (see WorkerManager.shutdown).
   assert.equal(w.unsaved, false);
-  scrollbacks.save(w, SCROLLBACK);
+  scrollbacks.close(w);
   assert.equal(savedLines(dir, 'a'), SAVED_LINES + 400, 'a clean stop saves the lot, new output or not');
+});
+
+test("a clean stop just after a start leaves a restored worker's saved scrollback alone", async (t) => {
+  const dir = dataDir(t);
+  // What the last office left on disk: a worker's whole scrollback.
+  const before = await worker('a', SAVED_LINES + 400);
+  new Scrollbacks(dir, new Map([['a', before]])).save(before, SCROLLBACK);
+  assert.equal(savedLines(dir, 'a'), SAVED_LINES + 400);
+
+  // This office started it again: the restored scrollback is still being written into its new terminal
+  // (xterm parses asynchronously), so the terminal is empty yet, and it has printed nothing new.
+  const restarted = await worker('a', 0);
+  restarted.unsaved = false;
+  const scrollbacks = new Scrollbacks(dir, new Map([['a', restarted]]));
+  scrollbacks.close(restarted);
+  assert.ok(existsSync(saved(dir, 'a')), 'the saved scrollback is still there');
+  assert.equal(savedLines(dir, 'a'), SAVED_LINES + 400, 'and still whole');
+});
+
+test('a clean stop saves whole a worker with new output, even one never saved before', async (t) => {
+  const dir = dataDir(t);
+  const w = await worker('a', SAVED_LINES + 50);
+  const scrollbacks = new Scrollbacks(dir, new Map([['a', w]]));
+  scrollbacks.close(w);
+  assert.equal(savedLines(dir, 'a'), SAVED_LINES + 50);
+  assert.equal(w.unsaved, false);
 });
 
 test('a closing office stands the queue down, and a worker going home takes its place in it', async (t) => {

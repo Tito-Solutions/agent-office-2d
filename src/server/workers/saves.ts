@@ -9,6 +9,7 @@
  * is waiting on the office by then.
  */
 import { ScrollbackStore, terminalTail } from '../history.js';
+import { SCROLLBACK } from '../ptys.js';
 import type { Worker } from './types.js';
 
 /**
@@ -24,6 +25,8 @@ export class Scrollbacks {
   private queued: string[] = [];
   /** A turn of the event loop is already booked to write the next one. */
   private scheduled = false;
+  /** Workers whose copy on disk is a regular save, shorter than their whole scrollback (see close). */
+  private short = new Set<string>();
 
   constructor(
     dataDir: string,
@@ -38,6 +41,7 @@ export class Scrollbacks {
 
   remove(workerId: string) {
     this.drop(workerId);
+    this.short.delete(workerId);
     this.store.remove(workerId);
   }
 
@@ -57,7 +61,20 @@ export class Scrollbacks {
     this.drop(w.info.id);
     if (!w.term || !w.ser) return;
     w.unsaved = false;
+    if (lines < SCROLLBACK) this.short.add(w.info.id);
+    else this.short.delete(w.info.id);
     this.store.save(w.info.id, terminalTail(w.term, w.ser, lines));
+  }
+
+  /**
+   * The office is closing: `w` whole, if what's on disk for it falls short of its terminal (output
+   * since the last save, or only a regular save's last lines). A worker with neither is left alone:
+   * what's on disk is all it has. That matters just after a start, when a worker's restored
+   * scrollback is on disk but still being written into its new terminal, so saving that terminal
+   * would write it out empty, which deletes the file.
+   */
+  close(w: Worker) {
+    if (w.unsaved || this.short.has(w.info.id)) this.save(w, SCROLLBACK);
   }
 
   /** The office is closing and saves what's left itself (see WorkerManager.stop): nothing more goes out from here. */

@@ -605,8 +605,8 @@ export class WorkerManager {
     for (const w of this.workers.values()) {
       clearTimeout(w.scanTimer);
       this.scanUsage(w);
-      // Before the process goes, so the next office shows what it was doing, not how it was stopped: every terminal whole, since one that went quiet has only its short regular save (see saves.ts) on disk.
-      this.scrollback.save(w, SCROLLBACK);
+      // Before the process goes, so the next office shows what it was doing, not how it was stopped: whole, wherever what's on disk falls short (see Scrollbacks.close).
+      this.scrollback.close(w);
       // A DSH child cannot outlive the office the way a hosted PTY can: close its session quiescently,
       // and let the next office mark it offline and resume it (see docs/dsh-acp-integration.md).
       if (w.dsh) {
