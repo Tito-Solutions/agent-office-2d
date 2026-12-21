@@ -9,7 +9,7 @@ import { confirmDialog } from './prompt';
 // The elevator's panel: a button for every floor (every project), and "add a project", which clones
 // one of the repositories the office's gh login can see and makes it a new floor. The first time
 // the office runs there are no floors, and this is where you start. Admins can take a floor off the
-// building here too; its checkout stays on disk. Under the floors, it goes down to the garage.
+// building here too; its checkout stays on disk.
 
 
 export interface ElevatorOptions {

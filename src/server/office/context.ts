@@ -11,20 +11,15 @@ import type { Tailnet } from '../tailnet.js';
 import type { Team } from '../team.js';
 import type { Upgrader } from '../upgrade.js';
 import type { Services } from '../services.js';
-import type { ImageProxy } from '../decor.js';
 import type { Ledger } from '../usage.js';
 import type { PlanLimitsReader } from '../limits.js';
 import type { Webhook } from '../webhook.js';
 import type { Machine } from '../machine.js';
 import type { Building, FloorDef } from '../building.js';
 import type { Floor } from '../floor.js';
-import type { Sky } from '../sky.js';
-import type { Themes } from '../theme.js';
-import type { Maps } from '../maps.js';
 import type { OfficePrompts } from '../prompts.js';
 import type { LeaveOnMerge } from '../leave-on-merge.js';
 import type { ChatLog } from '../history.js';
-import type { Arcade, HighScores } from '../cabinet.js';
 import type { AgentProvider, FloorInfo, Me, ServerMsg, ServiceInfo, ServicesState, SignInKind } from '../../shared/protocol.js';
 import type { Client } from './client.js';
 import type { Spot } from './input.js';
@@ -42,9 +37,6 @@ export interface Core {
   clients: Map<string, Client>;
   /** Kept on disk, so a restart doesn't wipe it. */
   chat: ChatLog;
-  /** The arcade's high scores: one table for the whole building, on every floor's cabinet. */
-  highScores: HighScores;
-  arcade: Arcade;
   /** What the office is called where it has no project of its own to go by (webhooks, invites). */
   officeName: string;
   /** The models each provider's own CLI lists, for the ones that list them (see models.ts). */
@@ -56,9 +48,6 @@ export interface Core {
 
 /** Made once the hook server listens, before any floor opens (office/services.ts). */
 export interface BuildingServices {
-  sky: Sky;
-  themes: Themes;
-  maps: Maps;
   prompts: OfficePrompts;
   leaveOnMerge: LeaveOnMerge;
   ledger: Ledger;
@@ -86,7 +75,6 @@ export interface LateServices {
   team: Team;
   tailnet: Tailnet;
   services: Services;
-  images: ImageProxy;
   upgrader: Upgrader;
   /** A floor's Services board: its own workers' servers. */
   servicesState(floor: Floor | undefined, items?: ServiceInfo[]): ServicesState;
@@ -120,7 +108,7 @@ export interface FloorHelpers {
   arrivalFloor(wanted: string | null): Floor | undefined;
   /**
    * Takes `floor` off the building (already out of floors.json): everyone on it rides the elevator to
-   * the next floor, or out to the lobby if it was the last (the roof goes with it), and its workers stop.
+   * the next floor, or out to the lobby if it was the last, and its workers stop.
    */
   closeFloor(floor: Floor, who: string): void;
 }
@@ -144,8 +132,6 @@ export interface Navigation {
    * everything. They arrive in the elevator, or `at` the spot they came by.
    */
   goToFloor(c: Client, floor: Floor, at?: Spot): void;
-  /** Up to the rooftop bar, by elevator. */
-  goToRoof(c: Client): void;
   /** Out to the lobby, where the elevator has nowhere to go: the building's last floor was taken off. */
   toLobby(c: Client): void;
 }

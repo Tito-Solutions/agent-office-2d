@@ -21,8 +21,6 @@ export class EmoteWheel {
   private caption: HTMLElement;
   /** The emote the mouse points at, or -1. */
   private at = -1;
-  /** Mouse movement since the wheel opened, while the mouse is captured (there's no cursor then). */
-  private aim = { x: 0, y: 0 };
   /** When G went down to open it; 0 once it stays open on its own. */
   private heldAt = 0;
   isOpen = false;
@@ -49,20 +47,8 @@ export class EmoteWheel {
       this.pick(i >= 0 ? i : this.at);
     });
     window.addEventListener('pointermove', (e) => {
-      if (!this.isOpen) return;
-      if (document.pointerLockElement) {
-        // Kept within the ring, so turning back toward another emote answers straight away.
-        this.aim.x += e.movementX;
-        this.aim.y += e.movementY;
-        const d = Math.hypot(this.aim.x, this.aim.y);
-        if (d > RADIUS) {
-          this.aim.x *= RADIUS / d;
-          this.aim.y *= RADIUS / d;
-        }
-        this.aimAt(this.aim.x, this.aim.y);
-      } else if (!this.items.some((b) => b.contains(e.target as Node))) {
-        this.aimAt(e.clientX - window.innerWidth / 2, e.clientY - window.innerHeight / 2);
-      }
+      if (!this.isOpen || this.items.some((b) => b.contains(e.target as Node))) return;
+      this.aimAt(e.clientX - window.innerWidth / 2, e.clientY - window.innerHeight / 2);
     });
     window.addEventListener('blur', () => this.close());
     this.render();
@@ -73,7 +59,6 @@ export class EmoteWheel {
     if (this.isOpen) return this.close();
     this.isOpen = true;
     this.heldAt = performance.now();
-    this.aim = { x: 0, y: 0 };
     this.at = -1;
     this.el.classList.remove('hidden');
     this.render();
@@ -88,11 +73,6 @@ export class EmoteWheel {
       this.heldAt = 0;
       this.render();
     } else this.close();
-  }
-
-  /** A click with the mouse captured (first person): there's no cursor, so it picks what the wheel points at. */
-  click() {
-    this.pick(this.at);
   }
 
   close() {

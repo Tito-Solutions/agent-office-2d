@@ -6,7 +6,6 @@
  * sign-ins a newcomer is greeted with.
  */
 import { inElevator } from '../../shared/layout';
-import { ROOF } from '../../shared/rooftop';
 import { renderTitle } from '../shared/title';
 import { lastFloor, lastSpot, store, type Spot } from '../state';
 import { routeAccountsMessage } from '../ui/accounts';
@@ -84,7 +83,6 @@ export function installArrival(ctx: Ctx, core: CoreState, parts: ArrivalParts) {
       travel.arrive();
       floorWentWhileAway(wasOn);
     } else if (!store.floor) travel.arrive();
-    offTheRoof();
     if (voice.inVoice || voice.sharing) net.send({ t: 'voice', voice: voice.inVoice, muted: voice.muted, sharing: voice.sharing });
     // After a reconnect the server has forgotten which terminal we had open, and what we're doing.
     parts.focus.sendDoing(true);
@@ -105,7 +103,6 @@ export function installArrival(ctx: Ctx, core: CoreState, parts: ArrivalParts) {
     // Not a trip of yours: the floor you were on was taken off the building, and the elevator took you away.
     if (!core.trip) travel.takenAway();
     travel.arrive();
-    offTheRoof();
   });
   ctx.messages.on('signins', () => {
     // Someone who just joined starts here: their workers need their own Claude sign-in first.
@@ -116,13 +113,6 @@ export function installArrival(ctx: Ctx, core: CoreState, parts: ArrivalParts) {
   });
   ctx.messages.on('signins.needed', (msg) => openSignIns(net, msg.why));
   ctx.messages.on('toast', (msg) => toast(msg.text, msg.level));
-
-  /** The 2D office has no roof: left up there (by an older office, say), you come down to the first floor. */
-  function offTheRoof() {
-    if (store.floor !== ROOF) return;
-    const to = store.floors.find((f) => !f.cloning);
-    if (to) net.send({ t: 'floor.go', floor: to.id });
-  }
 
   function renderUpgrade() {
     const u = store.upgrade;
@@ -174,7 +164,7 @@ export function installArrival(ctx: Ctx, core: CoreState, parts: ArrivalParts) {
 
   /** You asked to come back to floor `was`, and it's gone (taken off the building, or its checkout deleted). */
   function floorWentWhileAway(was: string | null) {
-    if (!was || was === ROOF || was === store.floor || store.floors.some((f) => f.id === was)) return;
+    if (!was || was === store.floor || store.floors.some((f) => f.id === was)) return;
     const saved = lastSpot();
     const name = saved?.floor === was && saved.name ? saved.name : 'Your floor';
     toast(`🛗 ${name} isn't in the building any more, so the elevator brought you ${store.floor ? 'to another floor' : 'to the lobby'}`, 'warn');

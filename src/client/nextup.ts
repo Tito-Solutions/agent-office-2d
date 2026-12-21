@@ -1,6 +1,6 @@
 // The workers waiting on you on this floor, the ones that need you before the ones that are done and
-// longest first: N takes you to each in turn (see features/waiting), arrows at the edge of the screen
-// point to them (ui/compass.ts), and the top bar and the Workers panel count them.
+// longest first: N takes you to each in turn (see features/waiting), and the top bar and the Workers
+// panel count them.
 
 import type { WorkerInfo } from '../shared/protocol';
 import { isAsleep, isBusy } from '../shared/status';

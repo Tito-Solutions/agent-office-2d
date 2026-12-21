@@ -1,24 +1,11 @@
-import { FLOOR, inWing } from '../../shared/layout';
 import { makeBuffers, type Buffers } from './buffers';
 import { place, rms } from './dsp';
-import { WINDOWS, type Pos } from './places';
+import type { Pos } from './places';
 
 /** Where you hear from: your head, facing where the camera looks. */
 export interface Listener extends Pos {
   fx: number;
   fz: number;
-}
-
-/**
- * On a map of its own (the castle): the room it is, where its gong hangs and where its windows are,
- * with nothing of the office's in it (no fridge). `vacuum`: there's nothing outside it to hear at
- * all (the space station): no rain, no thunder, no birds.
- */
-export interface Hall {
-  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
-  gong: Pos | null;
-  windows: Pos[];
-  vacuum?: boolean;
 }
 
 /** What AudioCore asks of the rest of the sound: see unlock. */
@@ -32,8 +19,8 @@ export interface AudioHooks {
 /**
  * The audio every sound shares: the context (started on the first click or key, as browsers want),
  * the buses a sound goes out on, your volume, the tab hiding, where your ears are and what's round
- * them, the samples, and what runs every frame. The recipes (weather.ts, features/golf/sound.ts and the rest) are
- * functions of one of these; OfficeSound (index.ts) puts them together.
+ * them, the samples, and what runs every frame. The recipes (steps.ts, features/gong/sound.ts and the
+ * rest) are functions of one of these; OfficeSound (index.ts) puts them together.
  */
 export class AudioCore {
   ctx: AudioContext | null = null;
@@ -42,21 +29,14 @@ export class AudioCore {
   ambience!: GainNode;
   /** Worker dings, which you still want to hear from another tab. */
   alerts!: GainNode;
-  /** The office's own hum (the room and the fridge), left behind going up on the roof… */
-  indoors!: GainNode;
-  /** …where there's wind, and the city far below. */
-  outside!: GainNode;
-  outdoors = false;
-  /** On a map of its own (the castle), the room it is (see Hall). Null in the office. */
-  hall: Hall | null = null;
   /** How many rows the floor's back office is built out: in there you're indoors too. */
   wing = 0;
   private analyser!: AnalyserNode;
   buf!: Buffers;
   private volume = 0.7;
   private muted = false;
-  /** Outside: how hard it's raining (0–1) and how dark it is (1 at night). */
-  weather = { rain: 0, night: 0 };
+  /** How dark it is outside (1 at night), for the birds and the crickets. */
+  night = 0;
   listener: Listener = { x: 0, y: 1.4, z: 0, fx: 0, fz: -1 };
   /** How many of each sound have played, for quick checks from the console. */
   readonly played: Record<string, number> = {};
@@ -76,12 +56,6 @@ export class AudioCore {
     this.volume = Math.max(0, Math.min(1, volume));
     this.muted = muted;
     this.applyVolume();
-  }
-
-  /** The weather outside (see world/sky.ts), every frame. */
-  setWeather(rain: number, night: number) {
-    this.weather.rain = this.hall?.vacuum ? 0 : rain;
-    this.weather.night = night;
   }
 
   /** Output level (RMS) right now, for headless checks. */
@@ -125,11 +99,6 @@ export class AudioCore {
     this.ambience.connect(this.master);
     this.alerts = ctx.createGain();
     this.alerts.connect(this.master);
-    this.indoors = ctx.createGain();
-    this.indoors.connect(this.ambience);
-    this.outside = ctx.createGain();
-    this.outside.gain.value = 0;
-    this.outside.connect(this.ambience);
     // The rest of the sound graph, and what plays all the time.
     this.hooks.start(ctx);
     void ctx.resume();
@@ -183,36 +152,6 @@ export class AudioCore {
     for (const tick of this.tickers) tick(now);
   }
 
-  /** Where your ears are: in the office, where rain is muffled by the glass, in the garage, or out in it. */
-  where(): 'office' | 'garage' | 'out' {
-    const { x, y, z } = this.listener;
-    if (this.hall) {
-      const b = this.hall.bounds;
-      return x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ ? 'office' : 'out';
-    }
-    const under = (m: number) => x > FLOOR.minX - m && x < FLOOR.maxX + m && z > FLOOR.minZ - m && z < FLOOR.maxZ + m;
-    if ((under(0) || inWing(x, z, this.wing)) && y > -0.5) return 'office';
-    return under(0.3) ? 'garage' : 'out';
-  }
-
-  /** Where the sounds from outside come in: the hall's windows, or the office's. */
-  windows(): Pos[] {
-    return this.hall?.windows.length ? this.hall.windows : WINDOWS;
-  }
-
-  /** Up on the roof (true), or inside on a floor: the office's hum gives way to the wind and the city. */
-  setOutdoors(on: boolean) {
-    this.outdoors = on;
-    this.applyOutdoors();
-  }
-
-  applyOutdoors() {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    this.indoors.gain.setTargetAtTime(this.outdoors ? 0 : 1, now, 0.3);
-    this.outside.gain.setTargetAtTime(this.outdoors ? 1 : 0, now, 0.3);
-  }
-
   // ---- Plumbing --------------------------------------------------------------------------------
 
   panner(p: Pos, ref = 1.5, rolloff = 1.2): PannerNode {
@@ -260,25 +199,6 @@ export class AudioCore {
     o.connect(g).connect(dest);
     o.start(when);
     o.stop(when + len + 0.02);
-  }
-
-  /** A glass rings: a couple of high partials, gone in a moment. */
-  clink(out: AudioNode, when: number, f: number, level: number) {
-    const ctx = this.ctx!;
-    for (const [mul, lvl] of [
-      [1, 1],
-      [2.76, 0.4],
-    ]) {
-      const o = ctx.createOscillator();
-      o.frequency.value = f * mul;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, when);
-      g.gain.exponentialRampToValueAtTime(level * lvl, when + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.25);
-      o.connect(g).connect(out);
-      o.start(when);
-      o.stop(when + 0.3);
-    }
   }
 }
 

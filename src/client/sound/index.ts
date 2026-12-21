@@ -17,7 +17,7 @@ import { AudioCore, type Listener } from './core';
 import { gong } from '../features/gong/sound';
 import { needsYou } from '../features/needsyou/sound';
 import type { Pos } from './places';
-import { Footsteps, pageTurn, paper } from './steps';
+import { Footsteps, pageTurn } from './steps';
 import { fidgeting, Typing } from './typing';
 
 export class OfficeSound {
@@ -27,7 +27,7 @@ export class OfficeSound {
   private readonly fridge = new Fridge(this.a);
   private readonly birds = birdsong(this.a);
   private readonly crickets = nightCrickets(this.a);
-  private readonly fidgets = fidgeting(this.a, this.typing);
+  private readonly fidgets = fidgeting(this.typing);
   /** How many of each sound have played, for quick checks from the console. */
   readonly played: Record<string, number> = this.a.played;
 
@@ -60,8 +60,8 @@ export class OfficeSound {
   }
 
   /** Outside the windows: how dark it is (1 at night), for the birds and the crickets. */
-  setWeather(rain: number, night: number) {
-    this.a.setWeather(rain, night);
+  setNight(night: number) {
+    this.a.night = night;
   }
 
   /** Output level (RMS) right now, for headless checks. */
@@ -87,7 +87,7 @@ export class OfficeSound {
     this.a.update(l);
   }
 
-  // ---- Workers, footsteps and paper (typing.ts, steps.ts) ---------------------------------------
+  // ---- Workers, footsteps and pages (typing.ts, steps.ts) ---------------------------------------
 
   /** The worker at desk (x, z) types while `on`. */
   setTyping(id: string, x: number, z: number, on: boolean) {
@@ -103,17 +103,8 @@ export class OfficeSound {
     this.feet.step(feet, pace);
   }
 
-  paper() {
-    paper(this.a);
-  }
-
   pageTurn() {
     pageTurn(this.a);
-  }
-
-  /** Someone else's footstep, on the office floor. */
-  stepAt(x: number, z: number, pace = 0) {
-    this.feet.stepAt({ x, y: 0, z }, pace);
   }
 
   // ---- The gong and the dings ---------------------------------------------------------------------
