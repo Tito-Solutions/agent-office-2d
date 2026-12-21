@@ -6,7 +6,7 @@ Back to the [README](../README.md).
 | --- | --- |
 | W A S D / arrows | Walk (hold Shift to run) |
 | Click / tap | Be at the spot you clicked in a blink, or beside what you clicked (a desk, a board, the elevator…), using it |
-| Wheel / + − | Zoom in on where you are, or out until the whole floor fits (pinch on a phone) |
+| Wheel / + − | Zoom in on where you are, or out until the whole floor fits (the + and − buttons in the corner do too; pinch on a phone) |
 | E | Use what you're next to (the bar at the bottom of the screen names it): hire a worker, open its terminal, read a board, prompt a board agent, call a meeting in the meeting room, draw on the whiteboard, read the docs at the bookshelf, bang the gong, ride the elevator, knock through the north wall past the gong for 2 more desks (at the **🚧 Room to grow** sign) |
 | P | Prompt: give a task to a new worker, or to the one at this desk |
 | C | Changes: the files the worker at this desk changed and their diff; commit, discard or open a PR |
