@@ -21,7 +21,7 @@ function fixture(t: { after(fn: () => void): void }) {
   git('add', '.');
   git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init');
   const target: ChangesTarget = { name: 'Worker 1', cwd: dir, rel: '' };
-  const changes = new Changes(dir, 'main', (id) => (id === 'w1' ? target : undefined), () => undefined, {
+  const changes = new Changes('main', (id) => (id === 'w1' ? target : undefined), () => undefined, {
     state() {},
     toast() {},
     refreshGitHub() {},

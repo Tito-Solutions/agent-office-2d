@@ -172,7 +172,6 @@ export class Changes {
   private opened = new Map<string, { number: number; url: string }>();
 
   constructor(
-    private dir: string,
     /** The branch the office was opened on: what diffs are taken against and what PRs target. */
     private baseBranch: string | undefined,
     /** A worker's checkout; with `repo`, its worktree of that floor's repository (see WorkerInfo.repos). */

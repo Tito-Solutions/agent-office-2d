@@ -556,7 +556,6 @@ export class MeetingRoom {
 
   /** The parts of step `step` of round `round`, or null when that round has no such step. */
   private plan(m: Meeting, round: number, step: number): Part[] | null {
-    const n = m.seats.length;
     // Parts name their files by full path: a worktree sits inside the project's own folder, and an
     // agent can take a relative path to be the project's (and then it's asked about writing outside).
     const A = (rel: string) => path.join(this.cwd(m), rel);

@@ -128,7 +128,7 @@ test("the Changes window doesn't count PRs merged on origin as the worker's chan
   execFileSync('git', ['add', 'mine.txt'], { cwd });
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'mine'], { cwd });
   const target = { name: 'Rex', cwd, rel: made.path, worktreeBase: made.base };
-  const changes = new Changes(f.dir, 'main', () => target, () => undefined, { state() {}, toast() {}, refreshGitHub() {} });
+  const changes = new Changes('main', () => target, () => undefined, { state() {}, toast() {}, refreshGitHub() {} });
   t.after(() => changes.stop());
   const state = await (changes as unknown as { compute(id: string, t: typeof target): Promise<{ files: { path: string }[]; ahead: number; error?: string }> }).compute('w1', target);
   assert.equal(state.error, undefined);
