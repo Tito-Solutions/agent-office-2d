@@ -1,7 +1,7 @@
 /**
- * Drawing the floor each frame (the 'render' tick): the room in the project's colors, the workers at
- * their desks, everyone else, you, what you can use, and the confetti. The canvas follows the window
- * and the screen's pixel density.
+ * Drawing the floor each frame (the 'render' tick): the room in the project's colors (kept between
+ * frames, see draw/layer.ts), the workers at their desks, everyone else, you, what you can use, and the
+ * confetti. The canvas follows the window and the screen's pixel density.
  */
 import { MEETING_PATTERNS, meetingStage } from '../../shared/meetings';
 import { floorPalette } from '../../shared/floors';
@@ -13,17 +13,20 @@ import { clip, modalOpen } from '../ui/dom';
 import type { Ctx } from './context';
 import type { Parts } from './parts';
 import { drawPerson, drawWorker, type PersonDraw, type WorkerDraw } from './draw/people';
-import { drawRing, drawRoom } from './draw/room';
+import { RoomLayer } from './draw/layer';
+import { drawRing } from './draw/room';
 
 export type RenderParts = Pick<Parts, 'views' | 'peers' | 'interact' | 'pointer' | 'travel' | 'walking'>;
 
 export function installRender(ctx: Ctx, parts: RenderParts) {
   const { canvas, camera } = ctx;
   const g = canvas.getContext('2d', { alpha: false })!;
+  const room = new RoomLayer();
+  let dpr = 1;
 
   /** The canvas as big as the window, in device pixels, drawn in CSS pixels. */
   function fit() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -114,12 +117,10 @@ export function installRender(ctx: Ctx, parts: RenderParts) {
 
   ctx.ticks.add('render', ({ now, t }) => {
     fit();
-    g.fillStyle = '#bfe3ff';
-    g.fillRect(0, 0, camera.width, camera.height);
     const plan = ctx.plan();
     const floor = store.currentFloor();
     const drawing = store.drawing.flatMap((id) => (id === store.you ? [] : (store.peers.get(id)?.name ?? []))).join(', ');
-    drawRoom(g, camera, plan, {
+    room.draw(g, camera, plan, {
       palette: floorPalette(floor?.palette ?? 0),
       labels: store.floorPlan.labels,
       beanbags: beanbagsOut((id) => !!store.workerAtDesk(id), plan.wing),
@@ -132,8 +133,7 @@ export function installRender(ctx: Ctx, parts: RenderParts) {
       },
       meeting: meetingSign(),
       drawing: clip(drawing, 30),
-      now,
-    });
+    }, dpr);
     // What you can use from here, and what the mouse is over.
     const target = modalOpen() ? null : parts.interact.target();
     const hover = modalOpen() ? null : parts.pointer.hover();
