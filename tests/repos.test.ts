@@ -301,7 +301,7 @@ test('the Changes window follows each repository of a worker across repositories
   writeFileSync(path.join(cwd, 'new.js'), 'x\n');
   const states: ChangesState[] = [];
   // The web floor's office was opened on a branch api doesn't have: api's diff is against its own main.
-  const changes = new Changes(f.a, 'trunk', (id, repo) => (id === 'w1' && repo === 'floor-api' ? { name: 'Pip', cwd, rel: wt.path, worktreeBase: wt.base, baseBranch: 'main', openPull: () => ({ number: 4, url: 'u' }) } : undefined), () => undefined, {
+  const changes = new Changes('trunk', (id, repo) => (id === 'w1' && repo === 'floor-api' ? { name: 'Pip', cwd, rel: wt.path, worktreeBase: wt.base, baseBranch: 'main', openPull: () => ({ number: 4, url: 'u' }) } : undefined), () => undefined, {
     state: (s) => states.push(s),
     toast() {},
     refreshGitHub() {},
