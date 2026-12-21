@@ -1,7 +1,7 @@
 /**
  * The mouse (or a finger) on the floor: pointing at something shows it's there, a click on it uses it
  * (walking over first if it's out of reach), a click on the floor walks you there, and the wheel
- * (or a pinch) zooms in and out.
+ * (or a pinch, or the + and − in the corner) zooms in and out.
  */
 import type { Ctx } from '../core/context';
 import type { CoreState } from '../core/ctx';
@@ -80,6 +80,14 @@ export function installPointer(ctx: Ctx, core: CoreState, parts: Pick<Parts, 'in
     },
     { passive: false },
   );
+  // The + and − in the corner, for anyone without a wheel or the keys to hand.
+  for (const [id, factor] of [['zoom-in', 1.2], ['zoom-out', 1 / 1.2]] as const) {
+    const btn = document.getElementById(id);
+    btn?.addEventListener('click', () => {
+      camera.zoomBy(factor);
+      btn.blur();
+    });
+  }
   // The right button does nothing on the floor; neither does the browser's menu.
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
