@@ -24,13 +24,14 @@ import { restoreWorkers, saveWorkers } from './persist.js';
 import { WorkerPrs } from './pr.js';
 import { WIN, binScript, defaultShell, resolveCommand, shellRun, shq, writeOfficeCommands } from './process.js';
 import { CARRY_ON_PROMPT, WorkerTasks } from './tasks.js';
-import { flushScreens, fullScreens, newTerm, offlineBanner, screenText, type HeadlessTerminal } from './terminal.js';
+import { newTerm, offlineBanner, screenText, toLookAt, type HeadlessTerminal } from './terminal.js';
 import type { HookEnv, OpenedPr, RepoSource, RunAs, Worker, WorkerContext, WorkerEvents, WorkerHandle } from './types.js';
 import { clamp, safeEq, truncate } from './util.js';
 import { COLORS, NAMES, newWorker } from './worker.js';
 import { WorkerTrees, lostMessage } from './worktree.js';
 
-const SCREEN_INTERVAL_MS = 250;
+/** How often a worker that printed something is looked at, to catch one stuck on a login screen. */
+const BLOCKED_SCAN_MS = 250;
 /** How often a steady typist's "last typed" time is refreshed for everyone. */
 const TYPED_REFRESH_MS = 15_000;
 /** The most other repositories one worker can take on (see WorkerInfo.repos). */
@@ -52,7 +53,7 @@ export class WorkerManager {
   private setups: Partial<Record<AgentProvider, unknown>> = {};
   /** Where the office-queue and office-workers commands are, for the workers' PATH (see writeOfficeCommands). */
   private officeBin: string | undefined;
-  private screenTimer: NodeJS.Timeout;
+  private blockedTimer: NodeJS.Timeout;
   /** The office is shutting down: workers exiting now are being stopped, not failing to resume. */
   private closing = false;
   /** Closing for good (Ctrl+C), not restarting: whatever the workers were doing is stopped on purpose. */
@@ -129,7 +130,9 @@ export class WorkerManager {
     this.drops.prune(new Set(this.workers.keys()));
     // A session may have ended (and written its final tally) while the office was down.
     for (const w of this.workers.values()) this.scanUsage(w);
-    this.screenTimer = setInterval(() => flushScreens(this.workers.values(), this.events, (w) => this.checkBlocked(w)), SCREEN_INTERVAL_MS);
+    this.blockedTimer = setInterval(() => {
+      for (const w of toLookAt(this.workers.values())) this.checkBlocked(w);
+    }, BLOCKED_SCAN_MS);
     this.usageTimer = setInterval(() => {
       for (const w of this.workers.values()) {
         this.scanUsage(w);
@@ -547,8 +550,7 @@ export class WorkerManager {
     } catch {
       // pty may have exited between checks
     }
-    w.screenDirty = true;
-    w.lastLines = [];
+    w.printed = true;
     this.emitUpdate(w);
   }
 
@@ -596,7 +598,7 @@ export class WorkerManager {
   shutdown(keep = false) {
     this.closing = true;
     this.stopping = !keep;
-    clearInterval(this.screenTimer);
+    clearInterval(this.blockedTimer);
     clearInterval(this.usageTimer);
     clearInterval(this.saveTimer);
     for (const w of this.workers.values()) {
@@ -788,7 +790,7 @@ export class WorkerManager {
     w.pty = proc;
     proc.onData((data) => {
       term.write(data);
-      w.screenDirty = true;
+      w.printed = true;
       w.unsaved = true;
       if (w.viewers.size) this.events.data(info.id, data, [...w.viewers.keys()]);
     });
@@ -821,7 +823,7 @@ export class WorkerManager {
       const msg = `\r\n\x1b[2m[${info.name} exited with code ${exitCode}${hint}]\x1b[0m\r\n`;
       term.write(msg);
       if (w.viewers.size) this.events.data(info.id, msg, [...w.viewers.keys()]);
-      w.screenDirty = true;
+      w.printed = true;
       w.unsaved = true;
       this.emitUpdate(w);
       this.persist();
@@ -847,7 +849,7 @@ export class WorkerManager {
     w.info.exitCode = -1;
     w.term?.write(msg);
     if (w.viewers.size) this.events.data(w.info.id, msg, [...w.viewers.keys()]);
-    w.screenDirty = true;
+    w.printed = true;
     w.unsaved = true;
     this.events.toast(`Could not start ${what}: ${message}`, 'error');
     this.emitUpdate(w);
@@ -985,11 +987,6 @@ export class WorkerManager {
       scheduleScan: () => this.scheduleScan(w),
       prompt: (text) => this.prompt(w.info.id, text),
     });
-  }
-
-  /** Full screens for every running worker — sent to people as they walk in. */
-  fullScreens() {
-    return fullScreens(this.workers.values());
   }
 
   /**

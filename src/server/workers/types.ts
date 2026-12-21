@@ -1,6 +1,6 @@
 // The shapes the workers' modules and the provider adapters (server/providers/) share.
 import type serialize from '@xterm/addon-serialize';
-import type { Run, WorkerInfo, WorkerStatus } from '../../shared/protocol.js';
+import type { WorkerInfo, WorkerStatus } from '../../shared/protocol.js';
 import type { DshSession } from '../dsh.js';
 import type { PromptSource } from '../prompts.js';
 import type { Pty } from '../ptys.js';
@@ -66,10 +66,11 @@ export interface Worker {
   /** The screen so far, for a browser opening the terminal (see screen.ts). */
   snapshot?: () => string;
   viewers: Map<string, string>; // clientId -> name
-  screenDirty: boolean;
-  lastLines: string[];
+  /** It printed something since the office last read its screen (see WorkerManager.checkBlocked). */
+  printed: boolean;
+  /** When the office last read its screen, so one printing nothing is still looked at now and then (see toLookAt). */
+  lookedAt: number;
   leftNeedsInputAt: number;
-  keyframeAt: number;
   hookToken: string;
   /** Claude never reported SessionStart: it's stuck on a trust/login/onboarding screen. */
   bootBlocked?: boolean;
@@ -108,7 +109,6 @@ export interface WorkerEvents {
   /** It's gone (sent home), and what it was as it went. */
   remove(workerId: string, info?: WorkerInfo): void;
   data(workerId: string, data: string, viewers: string[]): void;
-  screen(workerId: string, frame: { cols: number; rows: number; lines: Record<number, Run[]>; full: boolean; cursor: [number, number] }): void;
   toast(text: string, level: 'info' | 'warn' | 'error'): void;
 }
 

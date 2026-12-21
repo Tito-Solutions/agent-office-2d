@@ -105,7 +105,7 @@ export function restoreWorkers(file: string, workers: Map<string, Worker>, defau
       const w = newWorker(info, tracker, typeof s.hookToken === 'string' && s.hookToken ? s.hookToken : undefined);
       if (typeof s.owner === 'string' && s.owner) w.owner = s.owner;
       usage?.restore?.(w.state, s);
-      w.screenDirty = false;
+      w.printed = false;
       if (typeof s.pty?.id === 'string') {
         const status: WorkerStatus = RUNNING.has(s.pty.status) ? s.pty.status : 'idle';
         w.saved = { ptyId: s.pty.id, status, acked: s.pty.acked !== false, waitingSince: typeof s.pty.waitingSince === 'number' ? s.pty.waitingSince : undefined };

@@ -83,14 +83,13 @@ export const building: Slice = {
   },
 };
 
-/** The floor you're on: its project, its workers and their screens, its issues, pull requests and queue. */
+/** The floor you're on: its project, its workers, its issues, pull requests and queue. */
 export const floor: Slice = {
   enter(s, v) {
     s.floor = v.floor;
     rememberFloor(v.floor);
     s.project = v.project;
     s.workers = new Map(v.workers.map((w) => [w.id, w]));
-    s.screens.clear(); // fresh full frames follow
     s.issues = v.issues;
     s.pulls = v.pulls;
     s.queue = v.queue;
@@ -103,19 +102,7 @@ export const floor: Slice = {
     },
     'worker.remove'(s, m) {
       s.workers.delete(m.workerId);
-      s.screens.delete(m.workerId);
       return ['workers'];
-    },
-    screen(s, m) {
-      let sc = s.screens.get(m.workerId);
-      if (!sc || m.full || sc.cols !== m.cols || sc.rows !== m.rows) {
-        sc = { cols: m.cols, rows: m.rows, lines: [], cursor: m.cursor, version: (sc?.version ?? 0) + 1 };
-        s.screens.set(m.workerId, sc);
-      }
-      for (const [k, v] of Object.entries(m.lines)) sc.lines[Number(k)] = v;
-      sc.cursor = m.cursor;
-      sc.version++;
-      return ['screens'];
     },
     'gh.issues'(s, m) {
       s.issues = m.state;
