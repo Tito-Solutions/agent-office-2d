@@ -17,7 +17,7 @@ const USAGE = `Usage:
   office-workers hire [options] <<'EOF'         hire a worker at a free desk; its task on stdin
   …the task…                                    (or --prompt "…"). Options: --provider <name>
   EOF                                           --model <m> --effort <e> --desk <id> --issue <n>
-                                                --no-worktree
+                                                --role <r> --no-worktree
   office-workers home <name|id>... [--cleanup auto|keep|worktree|all]
                                                 send workers home. auto (the default) deletes each
                                                 one's worktree and branch unless they hold work
@@ -39,6 +39,30 @@ export class UsageError extends Error {}
 const ENV = ['AGENT_OFFICE_HOOK_URL', 'AGENT_OFFICE_WORKER_ID', 'AGENT_OFFICE_HOOK_TOKEN'];
 export const CLEANUPS = ['auto', 'keep', 'worktree', 'all'];
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+/** The studio roles a worker can be hired for. Kept in step with src/shared/roles.ts by tests/roles.test.ts. */
+export const ROLES = [
+  'producer',
+  'strategist',
+  'researcher',
+  'writer',
+  'storyboard',
+  'assets',
+  'assembly',
+  'editor',
+  'motion',
+  'colorist',
+  'sound',
+  'voiceover',
+  'shorts',
+  'captions',
+  'thumbnail',
+  'seo',
+  'analytics',
+  'community',
+  'manager',
+  'qa',
+  'generalist',
+];
 /** How long the office may take to come back when it's restarting (a dev reload, an upgrade). */
 const RETRY_MS = 6000;
 /** Sending several workers home waits on git for each; hiring may fetch from GitHub first. */
@@ -117,7 +141,7 @@ export function parseArgs(argv) {
     return { cmd: 'pr', ...(none ? { unlink: true } : { pr: words[0] }), ...(opts['--worker'] !== undefined ? { worker: String(opts['--worker']).trim() } : {}), json: opts['--json'] === true };
   }
   if (cmd === 'hire') {
-    const { opts, words } = options(rest, ['--prompt', '--provider', '--model', '--effort', '--desk', '--issue'], ['--no-worktree', '--json']);
+    const { opts, words } = options(rest, ['--prompt', '--provider', '--model', '--effort', '--desk', '--issue', '--role'], ['--no-worktree', '--json']);
     if (words.length) throw new UsageError(`Unexpected argument: ${words[0]} (give the task on stdin or with --prompt)`);
     /** @type {Record<string, unknown>} */
     const out = { cmd: 'hire', json: opts['--json'] === true };
@@ -134,6 +158,11 @@ export function parseArgs(argv) {
       const n = /^#?(\d+)$/.exec(String(opts['--issue']).trim());
       if (!n || Number(n[1]) < 1) throw new UsageError(`--issue takes an issue number, e.g. --issue 12 (got ${opts['--issue']})`);
       out.issue = Number(n[1]);
+    }
+    if (opts['--role'] !== undefined) {
+      const role = String(opts['--role']).trim().toLowerCase();
+      if (!ROLES.includes(role)) throw new UsageError(`--role is one of ${ROLES.join(', ')}`);
+      out.role = role;
     }
     return out;
   }
@@ -283,7 +312,8 @@ export const TOOLS = [
     title: 'Hire a worker',
     description:
       'Hires a new coding agent (a worker) at a free desk in Agent Office to do a task. It starts right away, in its own git worktree on a fresh branch unless worktree is false, ' +
-      'and knows nothing but the prompt: make it complete (what to change and where, how to check it, and to open a pull request).',
+      'and knows nothing but the prompt: make it complete (what to change and where, how to check it, and to open a pull request). ' +
+      "With a role it is hired for that job in the studio and told the role's brief first, so a writer, a researcher or an editor each answer the same prompt in their own way.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -294,6 +324,7 @@ export const TOOLS = [
         worktree: { type: 'boolean', description: 'Its own git worktree and branch (default true in a git checkout).' },
         desk: { type: 'string', description: 'A desk or bean bag id (desk-3). Default: the next free one.' },
         issue: { type: 'integer', minimum: 1, description: 'The GitHub issue it works on, assigned when it starts.' },
+        role: { type: 'string', enum: ROLES, description: "A studio role to hire it for: it's told that role's brief (what the job is, what to leave behind) ahead of the prompt." },
       },
       required: ['prompt'],
       additionalProperties: false,

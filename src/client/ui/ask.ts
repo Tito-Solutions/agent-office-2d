@@ -1,8 +1,10 @@
 import './ask.css';
 import type { AgentEffort, AgentProvider, WorkerStatus } from '../../shared/protocol';
+import type { StudioRole } from '../../shared/roles';
 import { h, openModal, STATUS_LABEL } from './dom';
 import { store } from '../state';
 import { providerPicker, type ProviderPicker } from './provider';
+import { rolePicker, type RolePicker } from './roles';
 import { repoPicker } from './prompt';
 import { dictateField } from './dictate';
 
@@ -30,10 +32,12 @@ export interface AskOptions {
   worktreeOption: boolean;
   /** Offer the configured provider choice for a new worker. */
   providerOption?: boolean;
+  /** Offer the studio role a new worker is hired as (see ui/roles.ts). */
+  roleOption?: boolean;
   /** Other floors' projects a new worker in its own worktree can work in too (see WorkerInfo.repos). */
   repoOptions?: { id: string; name: string }[];
   /** `to` is a worker id, or null for a new worker. */
-  onSubmit(prompt: string, to: string | null, worktree: boolean, provider?: AgentProvider, model?: string, effort?: AgentEffort, repos?: string[]): void;
+  onSubmit(prompt: string, to: string | null, worktree: boolean, provider?: AgentProvider, model?: string, effort?: AgentEffort, repos?: string[], role?: StudioRole): void;
 }
 
 // Shared with the hire prompt, so the choice sticks either way.
@@ -51,6 +55,7 @@ export function openAsk(opts: AskOptions) {
   }
   const wtRow = h('label.ask-wt', { for: 'ask-wt', title: 'Isolate the new worker on its own branch so parallel workers never collide' }, wtBox, '🌿 Work in its own git worktree & branch');
   const repos = repoPicker(opts.worktreeOption ? opts.repoOptions : undefined, wtBox);
+  const role: RolePicker | null = opts.roleOption ? rolePicker('ask-role') : null;
   const provider: ProviderPicker | null = opts.providerOption ? providerPicker(store.project, 'ask-provider') : null;
   const submit = h('button.btn.primary', { type: 'submit' });
 
@@ -60,6 +65,7 @@ export function openAsk(opts: AskOptions) {
     for (const b of choices.children) b.classList.toggle('on', (b as HTMLElement).dataset.to === (id ?? ''));
     wtRow.classList.toggle('hidden', !!id || !opts.worktreeOption);
     repos.element?.classList.toggle('hidden', !!id);
+    role?.element.classList.toggle('hidden', !!id);
     provider?.element.classList.toggle('hidden', !!id);
     submit.textContent = id ? 'Send ✨' : 'Hire & start';
   };
@@ -81,6 +87,7 @@ export function openAsk(opts: AskOptions) {
       opts.context ? h('details.ask-context', {}, h('summary', {}, 'The worker is told first…'), h('pre', {}, opts.context)) : null,
       h('label', { style: 'margin-top:14px' }, 'Prompt'),
       dictateField(ta),
+      role?.element ?? null,
       provider?.element ?? null,
       wtRow,
       repos.element,
@@ -115,6 +122,7 @@ export function openAsk(opts: AskOptions) {
       !to ? provider?.model() : undefined,
       !to ? provider?.effort() : undefined,
       !to && opts.worktreeOption && wtBox.checked ? repos.value() : undefined,
+      !to ? role?.value() : undefined,
     );
   };
   form.addEventListener('submit', (e) => {

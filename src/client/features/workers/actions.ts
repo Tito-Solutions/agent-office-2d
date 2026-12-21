@@ -8,6 +8,7 @@ import { STATION_AGENT, type DeskDef } from '../../../shared/layout';
 import { canLabel } from '../../../shared/floorplan';
 import { officeFull, pressureNote } from '../../../shared/machine';
 import type { AgentEffort, AgentProvider, WorkerInfo } from '../../../shared/protocol';
+import { roleLabel, type StudioRole } from '../../../shared/roles';
 import { isAsleep, isBusy } from '../../../shared/status';
 import type { Ctx, Hint } from '../../core/context';
 import { seatBuilt } from '../../core/floors';
@@ -76,8 +77,8 @@ export function installWorkerActions(ctx: Ctx, parts: WorkerActionsParts) {
     return true;
   }
 
-  function hire(deskId: string, prompt?: string, worktree = false, provider?: AgentProvider, model?: string, effort?: AgentEffort, issue?: number, repos?: string[]) {
-    net.send({ t: 'worker.spawn', deskId, prompt, worktree, provider, model, effort, issue, repos: repos?.length ? repos : undefined });
+  function hire(deskId: string, prompt?: string, worktree = false, provider?: AgentProvider, model?: string, effort?: AgentEffort, issue?: number, repos?: string[], role?: StudioRole) {
+    net.send({ t: 'worker.spawn', deskId, prompt, worktree, provider, model, effort, issue, repos: repos?.length ? repos : undefined, role });
     // The moment notifications start to matter: ask once (it has to come from a key press or click).
     if (settings.notify && notifyPermission() === 'default' && !askedToNotify) {
       askedToNotify = true;
@@ -100,10 +101,11 @@ export function installWorkerActions(ctx: Ctx, parts: WorkerActionsParts) {
         subtitle: 'A fresh worker will sit down and start on this right away.',
         warning: pressureNote(store.machine),
         submitLabel: 'Hire & start',
+        roleOption: true,
         providerOption: true,
         worktreeOption: !!store.project?.branch,
         repoOptions: repoChoices(),
-        onSubmit: (text, o) => hire(deskId, text, o.worktree, o.provider, o.model, o.effort, undefined, o.repos),
+        onSubmit: (text, o) => hire(deskId, text, o.worktree, o.provider, o.model, o.effort, undefined, o.repos, o.role),
       });
     } else if (w.lost) {
       fixLostWorktree(w);
@@ -136,10 +138,11 @@ export function installWorkerActions(ctx: Ctx, parts: WorkerActionsParts) {
       placeholder: 'Optional first task…',
       submitLabel: 'Hire & start',
       allowEmpty: true,
+      roleOption: true,
       providerOption: true,
       worktreeOption: !!store.project?.branch,
       repoOptions: repoChoices(),
-      onSubmit: (text, o) => hire(deskId, text || undefined, o.worktree, o.provider, o.model, o.effort, undefined, o.repos),
+      onSubmit: (text, o) => hire(deskId, text || undefined, o.worktree, o.provider, o.model, o.effort, undefined, o.repos, o.role),
     });
   }
 
@@ -345,6 +348,7 @@ export function installWorkerActions(ctx: Ctx, parts: WorkerActionsParts) {
       k: w.status + w.id + (w.pr?.number ?? '') + (w.repos?.map((r) => r.pr?.number ?? '-').join() ?? '') + (w.prOpening ? '!' : '') + doing + spent + (sign ?? ''),
       parts: [
         h('span.title', {}, `${sign ? `🪧 ${sign} · ` : ''}${w.name} · ${STATUS_LABEL[w.status]}`),
+        w.role ? aside(roleLabel(w.role)) : '',
         doing ? aside(doing) : '',
         spent ? h('span.cost', { title: usageTitle(w.usage!, workerProvider) }, spent) : '',
         key('E', 'Open terminal'),
@@ -439,11 +443,12 @@ export function installWorkerActions(ctx: Ctx, parts: WorkerActionsParts) {
       newDesk: desk ? plan().byId.get(desk)!.label : undefined,
       workers: awake.map((w) => ({ id: w.id, name: w.name, color: w.color, status: w.status })),
       worktreeOption: !!store.project?.branch,
+      roleOption: true,
       providerOption: true,
       repoOptions: repoChoices(),
-      onSubmit: (prompt, to, worktree, provider, model, effort, repos) => {
+      onSubmit: (prompt, to, worktree, provider, model, effort, repos, role) => {
         if (to) net.send({ t: 'worker.prompt', workerId: to, prompt, issue });
-        else if (desk) hire(desk, prompt, worktree, provider, model, effort, issue, repos);
+        else if (desk) hire(desk, prompt, worktree, provider, model, effort, issue, repos, role);
       },
     });
   }

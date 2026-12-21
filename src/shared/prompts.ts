@@ -6,13 +6,14 @@
 
 import { STATION_AGENT, type StationKind } from './layout.js';
 
-export type PromptGroup = 'issues' | 'pulls' | 'queue' | 'repos' | 'stations' | 'meetings' | 'office';
+export type PromptGroup = 'issues' | 'pulls' | 'queue' | 'roles' | 'repos' | 'stations' | 'meetings' | 'office';
 
 /** The editor's sections, in order. */
 export const PROMPT_GROUPS: Record<PromptGroup, string> = {
   issues: '📌 Issues board',
   pulls: '🔀 Pull requests board',
   queue: '📋 Task queue',
+  roles: '🎬 Studio roles',
   repos: '🗂️ Across repositories',
   stations: '🧑‍💼 Board agents',
   meetings: '🤝 Meeting room',
@@ -177,6 +178,35 @@ const DEFS = {
     vars: {},
     optional: true,
     text: "You're in your own git worktree, on a fresh branch made for this task. Commit there, push it, and open the pull request from it.",
+  },
+
+  // --- 🎬 Studio roles ---
+  'role.brief': {
+    group: 'roles',
+    label: 'Role brief',
+    used: "Told to a worker hired with a studio role (shared/roles.ts) ahead of the first request typed to it. {{job}} and {{deliverable}} are that role's own, so one brief covers every role.",
+    vars: {
+      role: "The role's name, like “Scriptwriter”",
+      job: "What that role does, from shared/roles.ts",
+      deliverable: "What that role is asked to leave behind",
+      where: 'What it may and may not do where it works (its own worktree, or the shared checkout)',
+    },
+    needs: ['job'],
+    text: [
+      "You're the {{role}} in Agent Office, an AI video studio where a team works alongside AI agents. You sit at a desk on this floor, and whoever walks up types you a request. The first one is at the end of this message.",
+      '{{job}}',
+      'How the studio works:',
+      [
+        '- The studio keeps its work in this repository as files: briefs, scripts, shot lists, cut lists, captions, metadata. Read what is already there (README, AGENTS.md, the folders of the video you are on) before you add to it, and follow the naming and structure the project already uses.',
+        '- What you leave behind is {{deliverable}}. Write it to a file, in Markdown unless the project already keeps that kind of thing in another format, and say at the top which video it belongs to.',
+        "- Read the other roles' files for this video first: your part has to fit what they have already written. Don't rewrite their files — say in yours what you need changed and why.",
+        '- You cannot open an editor, watch footage or render anything, so work in text and be exact: timecodes, file names, shot by shot, and the words themselves where words are what is wanted. Say what you are assuming when the footage would have told you.',
+        "- Never invent a fact, a figure, a quote or a source. Mark what you could not confirm as unconfirmed, and don't make up a timecode for footage you were not given.",
+      ].join('\n'),
+      '{{where}}',
+      'When you have done what was asked, say in a few lines what you did and which files you wrote. Then wait: the next request may come from someone else.',
+      'The request:',
+    ].join('\n\n'),
   },
 
   // --- 🗂️ Across repositories ---

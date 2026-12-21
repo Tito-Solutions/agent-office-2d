@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { AgentEffort, AgentProvider, GhPull, QueueTask, WorkerInfo, WorkerStatus, WorktreeCleanup } from '../shared/protocol.js';
 import { isAgentEffort, isAgentProvider } from '../shared/protocol.js';
 import { DESK_BY_ID, STATION_AGENT } from '../shared/layout.js';
+import { STUDIO_ROLES, isStudioRole, type StudioRole } from '../shared/roles.js';
 import { workerPr } from '../shared/status.js';
 import { landedWork, notLeaving } from './leave-on-merge.js';
 
@@ -17,6 +18,8 @@ export interface WorkerRow {
   kind: 'agent' | 'shell';
   provider?: AgentProvider;
   model?: string;
+  /** The studio role it was hired for (shared/roles.ts), whose brief it was told. */
+  role?: StudioRole;
   desk: string;
   status: WorkerStatus;
   /** The board it stands by, for a board agent ("PR agent"). */
@@ -75,6 +78,7 @@ export function workerRow(w: WorkerInfo, view: PullsView, me?: string): WorkerRo
     kind: w.kind,
     ...(w.provider ? { provider: w.provider } : {}),
     ...(w.model ? { model: w.model } : {}),
+    ...(w.role ? { role: w.role } : {}),
     desk: seat?.label ?? w.deskId,
     status: w.status,
     ...(seat?.station ? { board: STATION_AGENT[seat.station].name } : {}),
@@ -140,6 +144,8 @@ export interface HireRequest {
   worktree?: boolean;
   desk?: string;
   issue?: number;
+  /** The studio role to hire it for, whose brief it's told ahead of the prompt (see shared/roles.ts). */
+  role?: StudioRole;
 }
 
 export function readHireRequest(body: unknown, providers: AgentProvider[]): HireRequest | string {
@@ -155,6 +161,7 @@ export function readHireRequest(body: unknown, providers: AgentProvider[]): Hire
   const seat = typeof b.desk === 'string' ? DESK_BY_ID.get(b.desk) : undefined;
   if (b.desk !== undefined && (!seat || seat.station || seat.room)) return "desk is a desk or bean bag's id, like desk-3";
   if (b.issue !== undefined && !(Number.isSafeInteger(b.issue) && (b.issue as number) > 0)) return 'issue is an issue number';
+  if (b.role !== undefined && !isStudioRole(b.role)) return `role is one of ${STUDIO_ROLES.join(', ')}`;
   return {
     prompt,
     ...(b.provider !== undefined ? { provider: b.provider as AgentProvider } : {}),
@@ -163,6 +170,7 @@ export function readHireRequest(body: unknown, providers: AgentProvider[]): Hire
     ...(typeof b.worktree === 'boolean' ? { worktree: b.worktree } : {}),
     ...(typeof b.desk === 'string' ? { desk: b.desk } : {}),
     ...(b.issue !== undefined ? { issue: b.issue as number } : {}),
+    ...(b.role !== undefined ? { role: b.role as StudioRole } : {}),
   };
 }
 

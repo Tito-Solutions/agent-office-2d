@@ -164,6 +164,8 @@ export interface WorkerDraw {
   waiting: boolean;
   lost: boolean;
   action?: WorkerAction;
+  /** Its studio role's icon, ahead of its name (see shared/roles.ts). */
+  roleIcon?: string;
   /** The card over its head: what it's on. */
   task?: string;
   pr?: 'open' | 'merged';
@@ -266,7 +268,7 @@ export function drawWorker(g: CanvasRenderingContext2D, cam: Camera, w: WorkerDr
   if (s < LABEL_FROM) return;
   const fs = Math.max(10, Math.min(13, s * 0.4));
   // Its name, in its status color, and over that what it's doing.
-  const text = w.status === 'needs_input' ? `🙋 ${w.name}` : w.status === 'done' && w.waiting ? `✅ ${w.name}` : asleep ? `💤 ${w.name}` : w.shell ? `🐚 ${w.name}` : w.name;
+  const text = w.status === 'needs_input' ? `🙋 ${w.name}` : w.status === 'done' && w.waiting ? `✅ ${w.name}` : asleep ? `💤 ${w.name}` : w.shell ? `🐚 ${w.name}` : w.roleIcon ? `${w.roleIcon} ${w.name}` : w.name;
   const nw = pill(g, fx, top - fs * 0.8, text, { size: fs, bg: w.status === 'needs_input' ? '#ef476f' : w.status === 'done' && w.waiting ? '#06d6a0' : PAPER, fg: w.status === 'needs_input' || (w.status === 'done' && w.waiting) ? '#fff' : INK, max: 170 });
   const card = w.task ? (w.action && w.status === 'working' ? `${ACTION_ICON[w.action]} ${w.task}` : w.task) : w.status === 'working' ? `${ACTION_ICON[w.action ?? 'edit']} working${'.'.repeat(1 + (Math.floor(w.t * 2) % 3))}` : undefined;
   if (card && s >= LABEL_FROM + 3) {

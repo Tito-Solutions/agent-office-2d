@@ -1,0 +1,11 @@
+/* Picking the studio role a new worker is hired as (ui/roles.ts): in the hire dialog and in
+   ✍️ Ask a worker. It sits next to the provider fields, so it borrows their shapes; its label is
+   styled by the modal's own label rules in styles/base.css. */
+.role-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-width: 190px; }
+.role-select { min-width: 190px; max-width: 100%; padding: 6px 9px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; }
+.role-select optgroup { font-weight: 800; }
+.role-select option { font-weight: 700; }
+.role-note { display: block; flex: 1 1 160px; min-width: 0; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.25; }
+/* In the Ask window the fields stack, so the role gets the whole width. */
+.modal.ask .role-pick { margin-top: 12px; }
+.modal.ask .role-select { flex: 1 1 220px; }

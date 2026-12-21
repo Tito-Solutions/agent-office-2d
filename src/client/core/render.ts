@@ -6,6 +6,7 @@
 import { MEETING_PATTERNS, meetingStage } from '../../shared/meetings';
 import { floorPalette } from '../../shared/floors';
 import { KIOSK, STATION_AGENT, beanbagsOut, deskSeat } from '../../shared/layout';
+import { ROLE_META } from '../../shared/roles';
 import { workerPr } from '../../shared/status';
 import { waitingOnSomeone } from '../notify';
 import { store } from '../state';
@@ -65,6 +66,7 @@ export function installRender(ctx: Ctx, parts: RenderParts) {
         waiting: waitingOnSomeone(w),
         lost: !!w.lost,
         action: w.action,
+        roleIcon: w.role ? ROLE_META[w.role].icon : undefined,
         task: parts.views.cardFor(w),
         pr: pr?.state,
         bounce: v ? v.bounce(now) : 0,

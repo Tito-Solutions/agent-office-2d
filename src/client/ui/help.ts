@@ -15,6 +15,7 @@ export const HELP_ROWS: readonly (readonly [string, string])[] = [
   ['🎉', 'Whenever a pull request merges, the gong next to the elevator rings, confetti rains down over the floor and every worker jumps for joy. Walk up to the gong and press E to bang it yourself'],
   ['N', "Next worker that needs you: go to whoever needs input (they pulse red at their desk, and a banner up top says what each is asking), then whoever is done and nobody's looked at, longest-waiting first, and again for the next one"],
   ['P', 'Prompt: give a task to a new or existing worker at the desk you’re at'],
+  ['🎬', 'Hire for a job: the hire dialog has a Role — Scriptwriter, Researcher, Lead Editor, Colorist, Thumbnail Designer, QA Reviewer and the rest of the studio, from the idea to the comments under the upload. The worker is told what that role does ahead of your task, and wears it at its desk and in the workers list. Leave it on No role and it is told nothing but the task, as the office always hired'],
   ['C', 'Changes: what the worker at this desk changed — files and diff, commit, discard, open a PR'],
   ['B', 'Open a shared shell (dev servers, git, tests) at an empty desk'],
   ['R', 'Resume a sleeping worker'],

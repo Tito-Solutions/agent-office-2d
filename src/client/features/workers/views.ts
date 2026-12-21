@@ -6,6 +6,7 @@
 import { WING, deskSeat, wingRowZ } from '../../../shared/layout';
 import { MEETING_PATTERNS } from '../../../shared/meetings';
 import type { WorkerInfo } from '../../../shared/protocol';
+import { roleLabel } from '../../../shared/roles';
 import type { Ctx } from '../../core/context';
 import { aside, hintTitle, key, onE } from '../../core/hint';
 import type { Parts } from '../../core/parts';
@@ -137,7 +138,8 @@ export function installWorkerViews(ctx: Ctx, parts: WorkerViewsParts) {
         return !t || t.state === 'done' ? `👂 ${role} · round ${m.round} of ${m.rounds}` : `💬 ${role} · ${t.doing}`;
       }
     }
-    return w.task?.name;
+    // Nothing of its own on yet: a role worker says what it was hired as instead.
+    return w.task?.name ?? (w.role ? roleLabel(w.role) : undefined);
   }
 
   /** The floor plan last shown, to tell someone knocking through from arriving on a floor already built out. */

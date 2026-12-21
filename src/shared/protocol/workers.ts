@@ -1,5 +1,6 @@
 // Workers at their desks: what they are, their worktrees and their terminals.
 
+import type { StudioRole } from '../roles.js';
 import type { AgentEffort, AgentProvider } from './agents.js';
 import type { Usage } from './usage.js';
 
@@ -35,6 +36,8 @@ export interface WorkerInfo {
   model?: string;
   /** Reasoning effort requested for this worker, when one was chosen. */
   effort?: AgentEffort;
+  /** The studio role it was hired for (shared/roles.ts), whose brief it was told. Agents at a desk only. */
+  role?: StudioRole;
   deskId: string;
   name: string;
   color: string;
@@ -177,7 +180,8 @@ export interface JailState {
 export type WorkerClientMsg =
   /** With `issue`, the worker is there for that GitHub issue: it moves to In progress at once, is assigned on GitHub (which keeps it there) and taken off the queue. */
   /** With `repos` (other floors' ids), the worker works in their repositories too, each in a worktree of its own (see WorkerInfo.repos). */
-  | { t: 'worker.spawn'; deskId: string; prompt?: string; worktree?: boolean; kind?: WorkerKind; provider?: AgentProvider; model?: string; effort?: AgentEffort; issue?: number; repos?: string[]; via?: 'herald' }
+  /** With `role`, it's hired for that studio role and told its brief ahead of the prompt (see shared/roles.ts). */
+  | { t: 'worker.spawn'; deskId: string; prompt?: string; worktree?: boolean; kind?: WorkerKind; provider?: AgentProvider; model?: string; effort?: AgentEffort; issue?: number; repos?: string[]; role?: StudioRole; via?: 'herald' }
   | { t: 'worker.resume'; workerId: string }
   | { t: 'worker.kill'; workerId: string; cleanup?: WorktreeCleanup }
   /** Asks what the worker's worktree holds; answered with a `worker.worktree` message. */
