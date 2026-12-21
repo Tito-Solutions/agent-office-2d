@@ -17,7 +17,7 @@ import { openQueue } from '../../ui/queue';
 import { openSearch } from '../../ui/search';
 import { openTerminal, type TerminalFind } from '../../ui/terminal';
 
-/** Registers N (and the Workers panel's count) and / (search). */
+/** Registers N (and the Workers panel's count), / (search), and the corner's count of workers waiting on other floors. */
 export function installWaiting(ctx: Ctx, core: CoreState, parts: Pick<Parts, 'actions'>) {
   const { player, net } = ctx;
   const nextUp = new NextUp();
@@ -122,6 +122,29 @@ export function installWaiting(ctx: Ctx, core: CoreState, parts: Pick<Parts, 'ac
   function showQueue() {
     openQueue(net, { openTerminal: openWorkerTerminal });
   }
+
+  /** Workers waiting on someone, per floor, the last time the elevator said so. */
+  const waitingOn = new Map<string, number>();
+  /** Someone's waiting on another floor: say so, since you can't see or hear it from here. */
+  function noticeElsewhere() {
+    let elsewhere = 0;
+    for (const f of store.floors) {
+      const before = waitingOn.get(f.id);
+      waitingOn.set(f.id, f.waiting);
+      if (f.id === store.floor) continue;
+      elsewhere += f.waiting;
+      if (before !== undefined && f.waiting > before) {
+        toast(`🙋 A worker on the ${f.name} floor is waiting on someone — take the elevator up`, 'warn');
+        ctx.sound.ding('needs_input');
+      }
+    }
+    const badge = $('floors-waiting');
+    badge.textContent = elsewhere ? String(elsewhere) : '';
+    badge.classList.toggle('hidden', !elsewhere);
+    $('project').title = elsewhere ? `${elsewhere} worker${elsewhere === 1 ? '' : 's'} on other floors waiting on someone — click to go there` : 'Floors: go to another project';
+  }
+  store.on('floors', noticeElsewhere);
+  store.on('floor', noticeElsewhere);
 
   return { goToNextWaiting, goToWorker, answerWorker, renderWaiting, openWorkerTerminal, openWorkerChanges, showSearch, showQueue };
 }
