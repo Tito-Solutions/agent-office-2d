@@ -3,9 +3,8 @@
  * list, and arriving, with the doors opening onto it.
  */
 import { inElevator } from '../../shared/layout';
-import { ROOF } from '../../shared/rooftop';
 import { store } from '../state';
-import { $, closeAllModals, modalOpen, toast } from '../ui/dom';
+import { $, closeAllModals, modalOpen } from '../ui/dom';
 import { openElevator } from '../ui/elevator';
 import type { Ctx } from './context';
 import type { CoreState } from './ctx';
@@ -59,7 +58,6 @@ export function installTravel(ctx: Ctx, core: CoreState, parts: TravelParts) {
 
   /** Rides the elevator to another floor. From outside the car, you step in while the lights are down. */
   function ride(to: string): void {
-    if (to === ROOF) return void toast('The 2D office has no rooftop bar: every floor is a project', 'warn');
     if (core.trip || !to || to === store.floor) return;
     closeAllModals();
     parts.walking.stopWalkingTo();
@@ -92,7 +90,6 @@ export function installTravel(ctx: Ctx, core: CoreState, parts: TravelParts) {
 
   /** Straight to another floor from the floor list: a blink, and you're standing in the same spot there. */
   function switchFloor(floorId: string, keepWalking = false): void {
-    if (floorId === ROOF) return ride(floorId);
     if (core.trip || floorId === store.floor) return;
     closeAllModals();
     // The floor list isn't a window, so nothing else stops a walk over to someone on this floor.

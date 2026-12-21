@@ -8,7 +8,6 @@ import { Net } from './net';
 import { AVATAR_COLORS, loadProfile, loadSettings, saveProfile, store } from './state';
 import { randomLook } from '../shared/avatar';
 import { cloneLabel } from '../shared/floors';
-import { ROOF } from '../shared/rooftop';
 import { DESK_BY_ID, nextFreeSeat } from '../shared/layout';
 import { isAsleep } from '../shared/status';
 import type { AgentEffort, AgentProvider, FloorInfo, WorkerInfo } from '../shared/protocol';
@@ -53,7 +52,6 @@ net.onMessage((msg) => {
       // Back from a restart on another version: this page's code is stale, so load the new one.
       if (!bootVersion) bootVersion = msg.version;
       else if (msg.version !== bootVersion) return location.reload();
-      offTheRoof();
       // After a reconnect the server has forgotten which terminal we had open, and what we're doing.
       sendDoing(true);
       const openId = openTerminalFor();
@@ -62,9 +60,6 @@ net.onMessage((msg) => {
       if (watching && store.workers.has(watching.workerId)) net.send({ t: 'changes.watch', ...watching });
       break;
     }
-    case 'floor.enter':
-      offTheRoof();
-      break;
     case 'toast':
       toast(msg.text, msg.level);
       break;
@@ -79,13 +74,6 @@ net.onMessage((msg) => {
       break;
   }
 });
-
-/** Nothing to see up on the roof from here: down to the first floor instead (an older office left you up there, say). */
-function offTheRoof() {
-  if (store.floor !== ROOF) return;
-  const to = store.floors.find((f) => !f.cloning);
-  if (to) net.send({ t: 'floor.go', floor: to.id });
-}
 
 // ---- The floor you're on ------------------------------------------------------------------------
 const floorSelect = $('floor') as HTMLSelectElement;

@@ -33,17 +33,10 @@ function floorView(floor: string) {
     issues: { items: [], fetchedAt: 1, loading: false },
     pulls: { items: [], fetchedAt: 1, loading: false },
     queue: { tasks: [], maxWorkers: 2 },
-    decor: [],
     plan: { labels: {}, wing: 1 },
     services: { items: [], port: 4600 },
-    dog: { name: 'Rex', coat: 0, breed: 'lab', path: [[0, 0]], speed: 1, elapsed: 100 },
-    jukebox: { on: true, track: 'lofi', startedAt: 5000, elapsed: 300 },
-    cabinet: { player: null, scores: [], frame: null },
     whiteboard: { elements: [el('e1', 1)], people: [] },
     meeting: { current: null, past: [] },
-    ball: {},
-    cars: [{ x: 0, z: 0, rotY: 0, speed: 0, steer: 0, driver: 'p-b' }],
-    jail: { prisoners: [], bones: 0 },
   };
 }
 
@@ -51,7 +44,7 @@ const welcome = () =>
   msg({
     t: 'welcome',
     you: 'p-a',
-    peers: [peer('p-a', { seat: 's1' }), peer('p-b', { seat: 's2' })],
+    peers: [peer('p-a'), peer('p-b')],
     floors: [{ id: 'f1', name: 'f1' }, { id: 'f2', name: 'f2' }],
     projectsDir: { dir: '~/p', custom: false },
     ice: [],
@@ -63,15 +56,12 @@ const welcome = () =>
     me: { admin: true },
     notify: {},
     machine: { cpu: 0, cores: 1, memUsed: 0, memTotal: 1, history: [], workers: 1 },
-    sky: { hour: 1 },
-    theme: { pick: 'auto', active: null },
-    map: { pick: 'office', custom: [] },
     prompts: { custom: {} },
     leaveOnMerge: { on: false },
     ...floorView('f1'),
   });
 
-/** What a floor you arrive on fires, in order. The floor still brings the fields of things the office no longer shows (a dog, a jukebox…), which no slice takes in. */
+/** What a floor you arrive on fires, in order. */
 const FLOOR_TOPICS = ['floor', 'project', 'workers', 'issues', 'pulls', 'queue', 'meeting', 'floorPlan', 'services', 'whiteboard', 'drawing'];
 
 /** Every topic, to listen for them all. */
@@ -80,7 +70,6 @@ const TOPICS = ['peers', 'workers', 'issues', 'pulls', 'chat', 'project', 'scree
 /** Every message the store takes in (and one it doesn't), and the topics it fires, in the order it has always fired them. */
 const RUN: [ServerMsg, string[]][] = [
   [welcome(), [...FLOOR_TOPICS, 'peers', 'chat', 'upgrade', 'usage', 'limits', 'me', 'notify', 'machine', 'floors', 'projectsDir', 'prompts', 'leaveOnMerge']],
-  [msg({ t: 'pong', at: 0, now: 1_000_000 }), []],
   [msg({ t: 'floors', floors: [{ id: 'f1', name: 'f1' }] }), ['floors']],
   [msg({ t: 'projectsDir', state: { dir: '~/q', custom: true } }), ['projectsDir']],
   [msg({ t: 'floor.repos', repos: [] }), ['repos']],
@@ -91,7 +80,6 @@ const RUN: [ServerMsg, string[]][] = [
   [msg({ t: 'worker.update', worker: worker('w-2', 'desk-2') }), ['workers']],
   [msg({ t: 'screen', workerId: 'w-2', cols: 80, rows: 24, lines: { 0: [['hi', 1, -1, 0]] }, full: true, cursor: [0, 0] }), ['screens']],
   [msg({ t: 'worker.remove', workerId: 'w-2' }), ['workers']],
-  [msg({ t: 'worker.remove', workerId: 'f1-w1', jail: { prisoners: [{ id: 'f1-w1' }], bones: 0 } }), ['workers']],
   [msg({ t: 'gh.issues', state: { items: [], fetchedAt: 2, loading: false } }), ['issues']],
   [msg({ t: 'gh.pulls', state: { items: [], fetchedAt: 2, loading: false } }), ['pulls']],
   [msg({ t: 'team', state: {} }), ['team']],
@@ -100,10 +88,7 @@ const RUN: [ServerMsg, string[]][] = [
   [msg({ t: 'signins', state: {} }), ['signins']],
   [msg({ t: 'upgrade', state: { available: true, phase: 'idle' } }), ['upgrade']],
   [msg({ t: 'services', state: { items: [], port: 1 } }), ['services']],
-  [msg({ t: 'decor', items: [] }), []],
   [msg({ t: 'plan', plan: { labels: {}, wing: 2 } }), ['floorPlan']],
-  [msg({ t: 'jukebox', state: { on: false, track: 'lofi', startedAt: 0, elapsed: 0 } }), []],
-  [msg({ t: 'cabinet', state: { player: { id: 'p-b' }, scores: [] } }), []],
   [msg({ t: 'wb.update', elements: [el('e2', 1)] }), ['whiteboard']],
   [msg({ t: 'wb.update', elements: [el('e2', 0)] }), []],
   [msg({ t: 'wb.people', people: ['p-a'] }), ['drawing']],
@@ -113,10 +98,6 @@ const RUN: [ServerMsg, string[]][] = [
   [msg({ t: 'meeting', state: { current: null, past: [] } }), ['meeting']],
   [msg({ t: 'notify', state: {} }), ['notify']],
   [msg({ t: 'machine', state: {} }), ['machine']],
-  [msg({ t: 'dog', dog: null }), []],
-  [msg({ t: 'sky', state: { hour: 2 } }), []],
-  [msg({ t: 'theme', state: { pick: 'none', active: null } }), []],
-  [msg({ t: 'map', state: { pick: 'castle', custom: [] } }), []],
   [msg({ t: 'prompts', state: { custom: {} } }), ['prompts']],
   [msg({ t: 'leaveOnMerge', state: { on: true } }), ['leaveOnMerge']],
   [msg({ t: 'chat', name: 'A', color: '#fff', text: 'hi', at: 1 }), ['chat']],

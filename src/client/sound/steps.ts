@@ -1,33 +1,23 @@
-import { PAVEMENT, type Box } from '../../shared/garage';
-import { BALCONY, FLOOR, ROAD, inWing } from '../../shared/layout';
+import { BALCONY, FLOOR, inWing } from '../../shared/layout';
 import type { AudioCore } from './core';
 import { biquad, envelope, pick, rand } from './dsp';
 import { footfalls, type Footfalls, type Ground } from './feet';
 import type { Pos } from './places';
 
-// Footsteps, yours and everyone else's, and paper: an issue card, a page of a book.
+// Footsteps, and a page of a book turning.
 
-/** How loud a footfall on each kind of ground plays, so a step is about as loud to the ear on all of them. */
-const LEVEL: Record<Ground, number> = { wood: 0.34, concrete: 0.31, grass: 0.22, stone: 0.31 };
+/** How loud a footfall on each kind of ground plays, so a step is about as loud to the ear on both. */
+const LEVEL: Record<Ground, number> = { wood: 0.34, concrete: 0.31 };
 
-/**
- * What's underfoot where someone's feet are: the planks of the office (its loft, its balcony and the
- * roof's deck too), the flagstones of a hall on a map of its own, and down below, the concrete of the
- * garage, the lots and the street, with grass past them.
- */
+/** What's underfoot where someone's feet are: the planks of the office (its loft, its balcony and the back office), or the concrete of the landing outside its door. */
 export function groundAt(a: AudioCore, feet: Pos): Ground {
-  if (a.outdoors) return 'wood';
-  if (a.hall) return 'stone';
-  const { x, y, z } = feet;
-  const on = (b: Box) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ;
-  // Up on the floor, whatever isn't the office is the landing outside its door, and the steps down from it.
-  if (y > -0.5) return on(FLOOR) || on(BALCONY) || inWing(x, z, a.wing) ? 'wood' : 'concrete';
-  // The sidewalks run the length of the street, either side of the road.
-  return PAVEMENT.some(on) || (z > ROAD.minZ - 2 && z < ROAD.maxZ + 2) ? 'concrete' : 'grass';
+  const { x, z } = feet;
+  const on = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ;
+  return on(FLOOR) || on(BALCONY) || inWing(x, z, a.wing) ? 'wood' : 'concrete';
 }
 
 /**
- * Everyone's footsteps. A step is a heel and then the ball of the foot (see feet.ts), never the same
+ * Your footsteps. A step is a heel and then the ball of the foot (see feet.ts), never the same
  * pair twice running, on whatever the ground is there; at a run the two land almost together, harder
  * and brighter.
  */
@@ -49,27 +39,6 @@ export class Footsteps {
     // Your left foot a little to your left, and a touch lower than your right: no two shoes sound the same.
     this.fall(groundAt(this.a, feet), pace, 1, { dest: this.side(this.foot * 0.14) }, this.a.ctx.currentTime, 1 + this.foot * 0.015);
     this.a.count('step');
-  }
-
-  /** Landing a jump on both feet, `hard` from 0 (a hop) to 1 (off the loft). */
-  land(feet: Pos, hard = 0.5) {
-    const ctx = this.a.ctx;
-    if (!ctx) return;
-    const ground = groundAt(this.a, feet);
-    const now = ctx.currentTime;
-    const gap = rand(0.012, 0.03);
-    this.fall(ground, 0.4, 0.9 + hard * 0.6, { dest: this.side(-0.14) }, now, 0.88);
-    this.fall(ground, 0.4, 0.9 + hard * 0.6, { dest: this.side(0.14) }, now + gap, 0.84);
-    // Your weight coming down on them.
-    this.a.play(pick(this.a.buf.steps), { gain: 0.12 + hard * 0.2, rate: 0.75 });
-    this.a.count('land');
-  }
-
-  /** Someone else's footstep, where their feet are. */
-  stepAt(feet: Pos, pace = 0) {
-    if (!this.a.ctx) return;
-    this.fall(groundAt(this.a, feet), pace, 1.8, { at: { x: feet.x, y: feet.y + 0.1, z: feet.z }, ref: 1.5, rolloff: 1.4 }, this.a.ctx.currentTime, 1);
-    this.a.count('peerStep');
   }
 
   /** A foot coming down at `when`: the heel, then the ball of the foot, sooner and harder the faster they're going. */
@@ -107,13 +76,6 @@ export class Footsteps {
     }
     return p;
   }
-}
-
-/** An issue card in your hands: taken off the board, or put down on a desk. */
-export function paper(a: AudioCore) {
-  if (!a.ctx) return;
-  a.play(a.buf.rustle, { gain: 0.5, rate: rand(1.1, 1.3) });
-  a.count('paper');
 }
 
 /**
